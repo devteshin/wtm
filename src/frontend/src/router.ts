@@ -110,10 +110,15 @@ const routes: Array<RouteRecordRaw> = [
         component: () => import("@/Pages/MeasurementPage/MeasurementsMultiLayout.vue"),
     },
     {
+    path: '/test_arrival',
+    component: () => import('@/Pages/DocumentsPage/DocArrival.vue'),
+    },
+    {
         path: '/test_scada',
         component: () => import('@/Pages/TestScada.vue')
     },
 
+    
     {
     path: "/:pathMatch(.*)*",
     redirect: "/"
