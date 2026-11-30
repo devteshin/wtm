@@ -8,6 +8,8 @@ import { createApp } from "vue";
 import { createPinia } from "pinia";
 import router from "./router";
 import ruLang from "element-plus/es/locale/lang/ru";
+import { ModuleRegistry, AllCommunityModule } from 'ag-grid-community';
+ModuleRegistry.registerModules([AllCommunityModule]);
 
 const icons = [
     User,

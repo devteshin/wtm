@@ -1,0 +1,172 @@
+<!-- src/components/grid/DocGrid.vue -->
+<template>
+  <div ref="wrapRef" class="grid-wrap">
+    <AgGridVue :grid-options="gridOptions" class="grid-fill" />
+    <!-- маркер fill handle: у последней отредактированной ячейки -->
+    <div v-if="handleVisible" class="fill-handle" :style="handleStyle"
+         @mousedown.prevent="handleProps.onMouseDown" />
+  </div>
+</template>
+
+<script setup lang="ts" generic="T extends { id: number | string }">
+import { ref, watch, computed, shallowRef } from 'vue';
+import { AgGridVue } from 'ag-grid-vue3';
+import {
+  themeQuartz,
+  type GridApi, type GridOptions,
+  type CellValueChangedEvent, type IRowNode, type EditableCallbackParams,
+} from 'ag-grid-community';
+import { useEditableGrid } from '@/composables/useEditableGrid';
+import type { DocColDef } from './types';
+
+const props = defineProps<{
+  /** начальные строки; дальше массив живёт внутри — наружу через v-model:rows */
+  rows?: T[];
+  columns: DocColDef<T>[];
+  /** готовая строка итогов: расчёт — на стороне документа */
+  totalsRow?: Record<string, unknown> | null;
+  /** фабрика пустой строки — нужна для Enter-автодобавления */
+  createRow: () => T;
+}>();
+
+// runtime-объявление событий; типизация — по одной функции на событие:
+// vue-tsc в generic-SFC схлопывает перегруженные сигнатуры вызова
+// до последней (PrettifyLocal теряет overloads), поэтому обходим их
+const emit = defineEmits([
+  'update:rows', 'cell-changed', 'selection-changed', 'grid-ready',
+]);
+
+const emitUpdateRows = (rows: T[]): void =>
+  (emit as any)('update:rows', rows);
+
+const emitCellChanged = (event: CellValueChangedEvent): void =>
+  (emit as any)('cell-changed', event);
+
+const emitSelectionChanged = (nodes: IRowNode<T>[]): void =>
+  (emit as any)('selection-changed', nodes);
+
+const emitGridReady = (api: GridApi): void =>
+  (emit as any)('grid-ready', api);
+
+// единственный владелец массива строк — этот shallowRef (deep-прокси Vue ломают
+// сравнение ссылок в ag-grid и порождают дубли id, warning #290)
+const rows = shallowRef<T[]>(props.rows ?? []);
+const wrapRef = ref<HTMLElement | null>(null);
+
+const {
+  handlers, commands, handleProps, handleVisible, handleStyle, selectedCount,
+} = useEditableGrid<T>({
+  rows,
+  columns: computed(() => props.columns),
+  createRow: () => props.createRow(),
+  wrap: wrapRef,
+  onRowsChanged: () => emitUpdateRows([...rows.value]),
+});
+
+// итоги: документ считает — DocGrid только рисует pinned-строку
+const applyTotals = (): void => {
+  commands.getApi()?.setGridOption(
+    'pinnedBottomRowData',
+    props.totalsRow ? [props.totalsRow] : [],
+  );
+};
+watch(() => props.totalsRow, applyTotals);
+
+const canEdit = (params: EditableCallbackParams): boolean => {
+  if (params.node?.rowPinned) return false;
+
+  const def = params.colDef as DocColDef<T>;
+  // «разрешено без вопросов»: нет своего правила, эхо дефолта или явное true
+  const noOwnRule = def.editable === canEdit
+    || def.editable === undefined
+    || def.editable === true;
+  if (noOwnRule) return true;
+
+  // своё правило: функция колонки или её явный запрет
+  return typeof def.editable === 'function'
+    ? def.editable(params)
+    : def.editable !== false;
+};
+
+const gridOptions: GridOptions = {
+  columnDefs: props.columns as GridOptions['columnDefs'],
+  rowData: rows.value,
+  defaultColDef: {
+    flex: 1,
+    minWidth: 120,
+    sortable: false,    // пересортировка посреди ввода серий ломает порядок
+    resizable: true,
+    editable: canEdit,
+  },
+  // у pinned-строки своего id нет — даём стабильный служебный
+  getRowId: (p) => String(p.data?.id ?? 'pinned'),
+  // Enter после ввода уводит фокус вниз по колонке — как в Excel
+  enterNavigatesVerticallyAfterEdit: true,
+  undoRedoCellEditing: true,
+  stopEditingWhenCellsLoseFocus: true,
+  rowSelection: { mode: 'multiRow', checkboxes: true, headerCheckbox: true },
+  theme: themeQuartz.withParams({
+    cellHorizontalPadding: 8,
+    rowHeight: 36,
+    accentColor: 'var(--el-color-primary)',
+    selectedRowBackgroundColor:
+      'color-mix(in srgb, var(--el-color-primary) 14%, transparent)',
+    rowHoverColor:
+      'color-mix(in srgb, var(--el-color-primary) 8%, transparent)',
+    borderColor: 'var(--el-border-color-lighter)',
+    headerBackgroundColor: 'var(--el-fill-color-light)',
+  }),
+  onGridReady: (params) => {
+    handlers.onGridReady(params);
+    applyTotals();
+    emitGridReady(params.api);
+  },
+  onCellFocused: handlers.onCellFocused,
+  onCellKeyDown: handlers.onCellKeyDown,
+  onCellEditingStopped: handlers.onCellEditingStopped,
+  onCellValueChanged: (e) => emitCellChanged(e),
+  onSelectionChanged: () =>{
+    handlers.onSelectionChanged();
+    emitSelectionChanged(commands.getApi()?.getSelectedNodes() ?? []);
+  },
+  onBodyScroll: handlers.onBodyScroll,
+};
+
+defineExpose({ ...commands, selectedCount });
+</script>
+
+<style scoped>
+.grid-wrap {
+  position: relative;   /* к нему привязан fill handle */
+  flex: 1;
+  min-height: 0;
+  min-width: 0;
+}
+
+/* грид растягивается по контейнеру без width:100% при живом flex */
+.grid-fill {
+  flex: 1;
+  width: 100%;
+  height: 100%;
+}
+
+.fill-handle {
+  position: absolute;
+  width: 8px;
+  height: 8px;
+  background: var(--el-color-primary);
+  border: 1px solid #fff;
+  border-radius: 1px;
+  cursor: crosshair;
+  z-index: 10;
+}
+
+:deep(.fill-hint) {
+  outline: 2px dashed var(--el-color-primary);
+  outline-offset: -2px;
+}
+
+:deep(.ag-row-pinned) {
+  font-weight: 600;
+}
+</style>
