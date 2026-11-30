@@ -336,7 +336,7 @@ async function handleFillDownWithConfirm(index: number, sourceRow: frontend.IArr
         <el-main class="el-main">
           <div class="table-wrapper">
             <el-table ref="tableRef" :data="paginatedItems" :table-layout="tableLayout" scrollbar-always-on>
-              <el-table-column prop="tare_id" label="Номер" width="90" align="center">
+              <el-table-column prop="tare_id" label="Номер" min-width="80" align="center">
                 <template #default="scope">
                   <el-input type="number" v-model.number="scope.row.tare_id" placeholder="" disabled
                   ></el-input>
