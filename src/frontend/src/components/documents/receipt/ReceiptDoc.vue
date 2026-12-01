@@ -3,26 +3,16 @@
   <div class="receipt-doc">
     <el-splitter class="doc-split">
       <el-splitter-panel class="left-panel" min-size="30">
-        <div class="series-toolbar">
-          <div class="field">
-            <span class="lbl">Начальный номер</span>
-            <el-input-number v-model="series.startNum" :controls="false" :min="1"
-                             :precision="0" class="num-input" />
-          </div>
-          <div class="field">
-            <span class="lbl">Кол-во элементов</span>
-            <el-input-number v-model="series.count" :controls="false" :min="1"
-                             :precision="0" class="num-input" />
-          </div>
-          <el-button type="primary" plain @click="addSeries">Добавить серию</el-button>
-          <el-divider direction="vertical" />
-          <el-button @click="fillDown">Заполнить вниз</el-button>
-          <el-button @click="addRowAndFocus">Добавить строку</el-button>
-          <el-button type="danger" plain :disabled="selectedCount === 0"
-                     @click="removeSelected">
-            Удалить выбранные<template v-if="selectedCount"> ({{ selectedCount }})</template>
-          </el-button>
-        </div>
+        <DocTableToolbar
+          :selected-count="gridRef?.selectedCount ?? 0"
+          @add-row="addRowAndFocus"
+          @remove-selected="removeSelected"
+          @fill-down="fillDown"
+        >
+          <template #fill-panel="{ close }">
+            <SeriesFillPanel @fill="onFillSeries($event); close()" />
+          </template>
+        </DocTableToolbar>
 
         <DocGrid ref="gridRef" v-model:rows="rows" :columns="columns"
                  :totals-row="totalsRow" :create-row="emptyRow"
@@ -48,13 +38,16 @@
 <script setup lang="ts">
 import { ref, computed, watch, nextTick } from 'vue';
 import { ElMessage } from 'element-plus';
-import DocGrid from '@/components/grid/DocGrid.vue';
+import DocGrid from '@/components/doc-grid/DocGrid.vue';
 import DocHeaderForm from '@/components/doc/DocHeaderForm.vue';
+import DocTableToolbar from '@/components/doc-grid/DocTableToolbar.vue';
+import SeriesFillPanel from './fill/SeriesFillPanel.vue';
 import {
   columns, headerFields, emptyRow, createDoc, validateDoc,
   type ReceiptRow, type ReceiptDocData,
 } from './receipt.config';
-import type { DocGridApi } from '@/components/grid/types';
+import type { DocGridApi } from '@/components/doc-grid/types';
+import type { SeriesFillPayload } from '../shared/fill-panel.js';
 
 // ---------- шапка ----------
 const doc = ref<ReceiptDocData>(createDoc());
@@ -66,6 +59,17 @@ const selectedCount = computed(() => gridRef.value?.selectedCount ?? 0);
 
 // ---------- итоги: предметная часть, DocGrid только рисует ----------
 const totalsRow = ref({ materialKind: 'Количество: 0', gross: 0, net: 0 });
+
+const onFillSeries = ({ startNumber, count }: SeriesFillPayload): void => {
+  const firstIdx = rows.value.length;
+  const newRows = Array.from({ length: count }, (_, i) => ({
+    ...emptyRow(),
+    tareNum: startNumber + i,
+  }));
+  gridRef.value?.appendRows(newRows);
+  // курсор сразу в вес первой строки серии — как было при «Добавить серию»
+  void nextTick(() => gridRef.value?.focusCell(firstIdx, 'gross', true));
+};
 
 const recomputeTotals = (): void => {
   let gross = 0, net = 0;
@@ -81,20 +85,6 @@ const recomputeTotals = (): void => {
 
 watch(rows, recomputeTotals);   // структурные изменения (update:rows)
                                 // правки ячеек (в т.ч. протягивание) приходят @cell-changed
-
-// ---------- серии ----------
-const series = ref({ startNum: 201, count: 1 });
-
-const addSeries = (): void => {
-  const firstIdx = rows.value.length;
-  const newRows = Array.from({ length: series.value.count }, (_, i) => ({
-    ...emptyRow(),
-    tareNum: series.value.startNum + i,
-  }));
-  gridRef.value?.appendRows(newRows);
-  // сразу в ввод весов: курсор в первой строке серии
-  void nextTick(() => gridRef.value?.focusCell(firstIdx, 'gross', true));
-};
 
 const addRowAndFocus = (): void => {
   gridRef.value?.appendRows([emptyRow()]);

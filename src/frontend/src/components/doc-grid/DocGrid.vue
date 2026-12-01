@@ -16,7 +16,7 @@ import {
   type GridApi, type GridOptions,
   type CellValueChangedEvent, type IRowNode, type EditableCallbackParams,
 } from 'ag-grid-community';
-import { useEditableGrid } from '@/composables/useEditableGrid';
+import { useEditableGrid } from '@/components/doc-grid/useEditableGrid';
 import type { DocColDef } from './types';
 
 const props = defineProps<{

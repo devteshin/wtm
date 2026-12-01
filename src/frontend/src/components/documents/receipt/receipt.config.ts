@@ -1,5 +1,5 @@
 // src/documents/receipt/receipt.config.ts
-import type { DocColDef } from '@/components/grid/types';
+import type { DocColDef } from '@/components/doc-grid/types';
 import type { HeaderFieldDef } from '@/components/doc/types';
 import { useMetaStore } from '@/composables/useMetaStore';
 

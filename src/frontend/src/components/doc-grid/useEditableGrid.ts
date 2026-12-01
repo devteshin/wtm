@@ -4,7 +4,7 @@ import type {
   GridApi, Column, CellFocusedEvent,
   CellEditingStoppedEvent, CellKeyDownEvent,
 } from 'ag-grid-community';
-import type { DocColDef } from '@/components/grid/types';
+import type { DocColDef } from '@/components/doc-grid/types';
 
 /** colId колонки чекбоксов (ag-grid v32+, multiRow) */
 export const SELECTION_COL_ID = 'ag-Grid-SelectionColumn';

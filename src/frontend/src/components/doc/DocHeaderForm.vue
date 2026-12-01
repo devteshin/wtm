@@ -30,7 +30,7 @@
 import { ref } from 'vue';
 import type { FormInstance } from 'element-plus';
 import { useMetaStore } from '@/composables/useMetaStore';
-import type { HeaderFieldDef } from './types';
+import type { HeaderFieldDef } from '../doc/types';
 
 const model = defineModel<Record<string, any>>({ required: true });
 defineProps<{ fields: HeaderFieldDef[] }>();
