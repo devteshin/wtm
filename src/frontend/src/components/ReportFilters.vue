@@ -2,6 +2,7 @@
 import { ref, computed, onMounted } from 'vue'
 import useApplicationStore from '@/store'
 import { FolderOpened, Histogram, Grid } from '@element-plus/icons-vue'
+import { useRemoteOptions } from '@/composables/useRemoteOptions';
 
 // ── Props ──
 
@@ -133,6 +134,35 @@ const productModel = computed({
   set: (val) => emit('update:product', val),
 })
 
+const {
+  options: operationOptions,
+  loading: operationOptionsLoading,
+  remote: isRemoteSearchOperation,
+  onSearch: handleOperationSearch,
+  loadAll: handleLoadAllOperationOptions,
+  setByIds: setOperationByIds,
+} = useRemoteOptions((s, limit) => appStore.searchOperations(s, limit));
+
+const {
+  options: materialOptions,
+  loading: materialOptionsLoading,
+  remote: isRemoteSearchMaterial,
+  onSearch: handleMaterialSearch,
+  loadAll: handleLoadAllMaterialOptions,
+  setByIds: setMaterialByIds,
+} = useRemoteOptions((s, limit) => appStore.searchMaterials(s, limit));
+
+const {
+  options: productOptions,
+  loading: productOptionsLoading,
+  remote: isRemoteSearchProduct,
+  onSearch: handleProductSearch,
+  loadAll: handleLoadAllProductOptions,
+  setByIds: setProductByIds,
+} = useRemoteOptions((s, limit) => appStore.searchMaterials(s, limit));
+
+
+/* 
 // ── Remote: Operation ──
 
 const isRemoteSearchOperation = ref(true)
@@ -222,7 +252,7 @@ async function handleLoadAllProductOptions() {
   isRemoteSearchProduct.value = false
   await loadProductOptions('', 500)
 }
-
+ */
 // ── Static loading (schema, process — ждут fetchMaterialsMeta) ──
 
 const schemaOptionsLoading = ref(false)
@@ -246,7 +276,11 @@ onMounted(async () => {
   try {
     await appStore.fetchMaterialsMeta()
 
-    if (props.product?.length) {
+    setProductByIds(props.product ?? [], appStore.materials_meta?.material_list);
+    setMaterialByIds(props.material ?? [], appStore.materials_meta?.material_list);
+    setOperationByIds(props.operation ?? [], appStore.materials_meta?.operation_list);
+
+/*     if (props.product?.length) {
       productOptions.value = appStore.materials_meta?.material_list.filter(
         (item: any) => props.product!.includes(item.id),
       ) || []
@@ -261,6 +295,7 @@ onMounted(async () => {
         (item: any) => props.operation!.includes(item.id),
       ) || []
     }
+ */    
   } finally {
     schemaOptionsLoading.value = false
     supplierOptionsLoading.value = false
@@ -276,15 +311,13 @@ onMounted(async () => {
 // ── Expose: обновление опций извне (для onCellDblClick в родителе) ──
 
 function refreshOptions(field: 'operation' | 'material' | 'product' | 'zone', selectedIds: number[]) {
+  if (field === 'zone') return; // зоны — статический список, композабл не трогаем
   const metaList = field === 'operation'
     ? appStore.materials_meta?.operation_list
-    : appStore.materials_meta?.material_list
-  if (!metaList) return
-  const filtered = metaList.filter((item: any) => selectedIds.includes(item.id))
-  if (field === 'operation') operationOptions.value = filtered
-  else if (field === 'material') materialOptions.value = filtered
-  else if (field === 'product') productOptions.value = filtered
+    : appStore.materials_meta?.material_list;
+  ({ operation: setOperationByIds, material: setMaterialByIds, product: setProductByIds })[field](selectedIds, metaList);
 }
+
 
 defineExpose({ refreshOptions })
 </script>
