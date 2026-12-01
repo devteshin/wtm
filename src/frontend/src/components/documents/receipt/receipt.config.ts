@@ -5,6 +5,7 @@ import { useMetaStore } from '@/composables/useMetaStore';
 
 export type ReceiptRow = {
   id: number;
+  material: string|null;        // материал
   materialKind: string | null;  // вид материала
   tareNum: number | null;       // № тары
   gross: number | null;         // вес брутто
@@ -36,7 +37,7 @@ export const createDoc = (): ReceiptDocData => ({
 let rowSeq = 0;
 export const emptyRow = (): ReceiptRow => ({
   id: ++rowSeq,
-  materialKind: null, tareNum: null, gross: null, net: null, tareKind: null,
+  material: null, materialKind: null, tareNum: null, gross: null, net: null, tareKind: null,
 });
 
 const meta = useMetaStore();
@@ -46,19 +47,24 @@ const fmt2 = (v: unknown): string =>
   v === null || v === undefined ? '' : Number(v).toFixed(2);
 
 export const headerFields: HeaderFieldDef[] = [
-  { prop: 'docNum',     label: 'Номер документа', type: 'text', span: 12, placeholder: '091224-2' },
+  { prop: 'docNum',     label: 'Номер документа', type: 'text', span: 12, placeholder: 'номер документа' },
   { prop: 'docDate',    label: 'Дата документа',  type: 'date', span: 12 },
   { prop: 'supplierId',   label: 'Поставщик',        type: 'select', meta: 'suppliers' },
   { prop: 'supplierWhId', label: 'Склад-поставщик',  type: 'select', meta: 'supplierWhs' },
   { prop: 'materialId',   label: 'Материал',         type: 'select', meta: 'materials' },
-  { prop: 'vehicle',    label: 'Автомобиль', type: 'text', span: 12, placeholder: 'М283ЕМ/716' },
-  { prop: 'brand',      label: 'Марка',      type: 'text', span: 12, placeholder: 'МЕРСЕДЕС-БЕНЦ' },
+  { prop: 'vehicle',    label: 'Автомобиль', type: 'text', span: 12, placeholder: 'гос.номер автомобиля' },
+  { prop: 'brand',      label: 'Марка',      type: 'text', span: 12, placeholder: 'марка атомобиля' },
   { prop: 'driver',     label: 'Водитель',   type: 'text', placeholder: 'ФИО водителя' },
   { prop: 'operationId', label: 'Операция', type: 'select', meta: 'operations' },
   { prop: 'warehouseId', label: 'Склад',    type: 'select', meta: 'warehouses' },
 ];
 
 export const columns: DocColDef<ReceiptRow>[] = [
+  {
+    field: 'material', headerName: 'Материал',
+    cellEditor: 'agSelectCellEditor',
+    cellEditorParams: () => ({ values: names('material') }),
+  },
   {
     field: 'materialKind', headerName: 'Вид материала',
     cellEditor: 'agSelectCellEditor',
