@@ -12,7 +12,7 @@ export type HeaderFieldDef = {
   /** ширина в колонках el-row: 12 — половина, 24 — вся строка */
   span?: number;
   placeholder?: string;
-  /** ключ справочника в useMetaStore */
+  /** ключ справочника у источника опций документа */
   meta?: string;
   clearable?: boolean;
   rules?: FormItemRule[];

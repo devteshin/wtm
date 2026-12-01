@@ -1,8 +1,11 @@
 <!-- src/components/doc/DocField.vue -->
 <script setup lang="ts">
 import { computed } from 'vue';
-import { useMetaStore } from '@/composables/useMetaStore';
 import type { HeaderFieldDef } from './types';
+import { useDocOptions } from './options';
+
+const optionsFn = useDocOptions();
+const options = computed(() => optionsFn(props.field.meta ?? ''));
 
 // классы/пропсы, навешанные снаружи, пробрасываем на контрол
 defineOptions({ inheritAttrs: false });
@@ -10,8 +13,6 @@ defineOptions({ inheritAttrs: false });
 const props = defineProps<{ field: HeaderFieldDef }>();
 const value = defineModel<any>({ required: true });
 
-const meta = useMetaStore();
-const options = computed(() => meta.options(props.field.meta ?? ''));
 </script>
 
 <template>

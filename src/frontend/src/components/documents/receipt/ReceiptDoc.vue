@@ -36,7 +36,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, watch, nextTick } from 'vue';
+import { ref, computed, watch, nextTick, onMounted } from 'vue';
 import { ElMessage } from 'element-plus';
 import DocGrid from '@/components/doc-grid/DocGrid.vue';
 import DocHeaderForm from '@/components/doc/DocHeaderForm.vue';
@@ -48,6 +48,14 @@ import {
 } from './receipt.config';
 import type { DocGridApi } from '@/components/doc-grid/types';
 import type { SeriesFillPayload } from '../shared/fill-panel.js';
+import { provide } from 'vue';
+import { DOC_OPTIONS } from '@/components/doc/options';
+import { useReceiptMeta } from './useReceiptMeta';
+import type { MetaKey } from './useReceiptMeta';
+
+const meta = useReceiptMeta();
+onMounted(meta.load);
+provide(DOC_OPTIONS, (key) => meta.options(key as MetaKey));
 
 // ---------- шапка ----------
 const doc = ref<ReceiptDocData>(createDoc());

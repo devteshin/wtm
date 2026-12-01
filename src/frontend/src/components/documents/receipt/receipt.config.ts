@@ -1,7 +1,7 @@
 // src/documents/receipt/receipt.config.ts
 import type { DocColDef } from '@/components/doc-grid/types';
 import type { HeaderFieldDef } from '@/components/doc/types';
-import { useMetaStore } from '@/composables/useMetaStore';
+import { useReceiptMeta, type MetaKey } from './useReceiptMeta';
 
 export type ReceiptRow = {
   id: number;
@@ -40,13 +40,27 @@ export const emptyRow = (): ReceiptRow => ({
   material: null, materialKind: null, tareNum: null, gross: null, net: null, tareKind: null,
 });
 
-const meta = useMetaStore();
-const names = (key: string) => meta.options(key).map((o) => o.name);
+const meta = useReceiptMeta();
+const names = (key: MetaKey) => meta.options(key).map((o) => o.name);
 
 const fmt2 = (v: unknown): string =>
   v === null || v === undefined ? '' : Number(v).toFixed(2);
 
-export const headerFields: HeaderFieldDef[] = [
+/**
+ * Проверка, что ключи справочников в select-полях существуют в мете документа.
+ * Падает сразу при инициализации модуля, а не в рантайме при открытии селекта.
+ */
+const assertKeys = (fields: HeaderFieldDef[]): HeaderFieldDef[] => {
+  const known = new Set<string>(meta.keys());
+  for (const f of fields) {
+    if (f.type === 'select' && f.meta && !known.has(f.meta)) {
+      throw new Error(`headerFields: неизвестный ключ справочника "${f.meta}"`);
+    }
+  }
+  return fields;
+};
+
+export const headerFields: HeaderFieldDef[] = assertKeys([
   { prop: 'docNum',     label: 'Номер документа', type: 'text', span: 12, placeholder: 'номер документа' },
   { prop: 'docDate',    label: 'Дата документа',  type: 'date', span: 12 },
   { prop: 'supplierId',   label: 'Поставщик',        type: 'select', meta: 'suppliers' },
@@ -57,13 +71,13 @@ export const headerFields: HeaderFieldDef[] = [
   { prop: 'driver',     label: 'Водитель',   type: 'text', placeholder: 'ФИО водителя' },
   { prop: 'operationId', label: 'Операция', type: 'select', meta: 'operations' },
   { prop: 'warehouseId', label: 'Склад',    type: 'select', meta: 'warehouses' },
-];
+]);
 
 export const columns: DocColDef<ReceiptRow>[] = [
   {
     field: 'material', headerName: 'Материал',
     cellEditor: 'agSelectCellEditor',
-    cellEditorParams: () => ({ values: names('material') }),
+    cellEditorParams: () => ({ values: names('materials') }),
   },
   {
     field: 'materialKind', headerName: 'Вид материала',
