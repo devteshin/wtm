@@ -606,25 +606,57 @@ declare namespace frontend {
         value_time_iso: string | null;
         valueData: number | string | null;
     }
-    
+
     export interface IMetaOption {
-    id: number;
-    name: string;
+        id: number;
+        name: string;
     }
 
     export interface ITareOption extends IMetaOption {
-    tare_weight: number;
+        tare_weight: number;
     }
 
     export interface IReceiptMeta {
-    material_list: IMetaOption[];
-    stock_list: IMetaOption[];
-    material_group_list: IMetaOption[];
-    supplier_list: IMetaOption[];
-    operation_list: IMetaOption[];
-    tare_options: ITareOption[];
-    shape_options: ITareOption[];
+        material_list: IMetaOption[];
+        stock_list: IMetaOption[];
+        material_group_list: IMetaOption[];
+        supplier_list: IMetaOption[];
+        operation_list: IMetaOption[];
+        tare_options: ITareOption[];
+        shape_options: ITareOption[];
     }
+
+    export interface IReceiptDocs {
+        docs: IReceiptDoc[];
+    }
+
+    export interface IReceiptDoc {
+        id: number;
+        doc_number: string;
+        doc_date: string;
+        operation_id: number;
+        car_number: string; 
+        car_brand: string; 
+        car_driver: string; 
+        stock: number; 
+        stock_from: number; 
+        doc_type: number; 
+        supplier_id: number; 
+        pr_doc_id: number;
+        doc_items: IReceiptDocItem[],
+    }
+
+    export interface IReceiptDocItem {
+        material_id: number;
+        tare_id: number;
+        tare_mark: string;
+        tare_type_id: number;
+        gross_weight: number;
+        net_weight: number;
+        shape_ids: number[]|null;
+        next_operation_flag: number|null;
+    }
+
 
 
 }

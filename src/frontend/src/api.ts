@@ -286,6 +286,19 @@ class ClientAPI {
             this.request<frontend.IReceiptMeta>(`${BASE_URL}/receipt/meta`));
     }
 
+    async fetchReceiptDoc(params: {
+        doc_id?: number;
+        doc_number?: string;
+        }): Promise<frontend.IReceiptDocs> {
+    if (!params.doc_id && !params.doc_number) {
+        throw new Error('fetchReceiptDoc: требуется doc_id или doc_number');
+    }
+    const qs = this.buildQuery(params);
+    return this.requestSafe(() =>
+        this.request<frontend.IReceiptDocs>(`${BASE_URL}/receipt/docs/${qs ? `?${qs}` : ''}`));
+    }
+
+
     async fetchMetricsInventoryAging(params: frontend.IMetricsInventoryAgingQueryParams = {}) {
         this.checkToken();
 

@@ -12,7 +12,7 @@ from db import (check_user, select_task, select_tasks, change_password, select_m
                 select_measurements_meta, select_measurements_data, select_measurements_last, select_measurements_chart,
                 insert_measurement_data, update_measurement_data, delete_measurement_data_value, upsert_measurement_data_value, delete_measurement_data,
                 fetch_measurement_kind, fetch_sample_kind, select_processing_scheme_measurements, select_processing_schemes,
-                select_scada_test_data, select_receipt_meta
+                select_scada_test_data, select_receipt_meta, select_receipt_docs
                 )
 
 from utils import jsonify
@@ -258,6 +258,22 @@ async def get_receipt_meta(request: Request):
     async with request.app["db"].acquire() as conn:
         rows = await select_receipt_meta(conn)
     return await jsonify(rows, request)
+
+async def get_receipt_docs(request: Request):
+    try:
+        doc_id = int(request.query.get("doc_id") or 0)
+    except ValueError:
+        return await jsonify({"detail": "id должен быть числом"}, request, status=400)
+    if doc_id < 0:
+        return await jsonify({"detail": "id должен быть больше нуля"}, request, status=400)
+
+    doc_number = request.query.get("doc_number") or None
+
+    async with request.app["db"].acquire() as conn:
+        data = await select_receipt_docs(conn, doc_id, doc_number)
+
+    return await jsonify(data, request)
+
 
 async def get_measurements_last(request: Request):
     async with request.app["db"].acquire() as conn:

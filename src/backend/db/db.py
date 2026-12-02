@@ -419,7 +419,7 @@ async def select_processing_scheme_measurements(conn: Connection, ps_id: int = 0
 
 async def select_receipt_meta(conn: Connection):
     q_stock = "SELECT id, name FROM stock WHERE app = 1"
-    q_element = "SELECT code as id, name FROM element WHERE type <> 0 ORDER BY code"
+    q_element = "SELECT element_id as id code as name FROM element WHERE type <> 0 ORDER BY code"
     q_supplier = "SELECT id, name FROM companies ORDER BY name"
     q_tare_options = "SELECT type_id as id, id as name FROM tare WHERE app = 1 ORDER BY id"
     q_shape_options = "SELECT id, shape_name as name FROM material_shape_type WHERE type = 0 ORDER BY id"    
@@ -453,6 +453,47 @@ async def select_receipt_meta(conn: Connection):
         "shape_options": shape_options
     }
 
+async def select_receipt_docs(conn: Connection, doc_id: int, doc_number: str):
+    q_docs = """
+    SELECT 	id, doc_number, doc_date, operation AS operation_id, car_number, car_brand, car_driver, stock, stock_from, arrival_doc_type, 
+        supplier_id, pr_doc_id FROM arrival_doc 
+    """
+    if doc_id:
+        q_docs += " WHERE id = %(doc_id)s"
+    else:
+        q_docs += " WHERE doc_number = %(doc_number)s"
+    q_doc_items = """
+    SELECT a.material AS material_id, a.tare_id, md.tare_mark, tare.type_id AS tare_type_id
+        , gross_weight, net_weight, shapes.shape_ids AS shape_ids, next_operation_flag 
+    FROM
+        arrival AS a
+    LEFT JOIN material_data AS md ON a.key_material = md.key_material
+    LEFT JOIN tare ON tare.id = md.tare_type    
+    LEFT JOIN (
+        SELECT key_material, JSON_ARRAYAGG(shape_id) AS shape_ids FROM material_shapes
+        GROUP BY key_material
+    ) shapes ON shapes.key_material = md.key_material
+    WHERE 
+        doc_id = %(doc_id)s
+    """
+
+    result = {}
+    async with conn.cursor() as cur:
+        await cur.execute(q_docs, {"doc_id": doc_id, "doc_number": doc_number})
+        docs = await cur.fetchall()
+        if len(docs) > 1:
+            result = {
+                "docs": docs
+            }
+        elif len(docs) == 1:
+            doc_id = docs[0].get("id")   
+            await cur.execute(q_doc_items, {"doc_id": doc_id})
+            doc_items = await cur.fetchall()
+            docs["doc_items"] = doc_items
+            result = {
+                "docs": docs
+            }
+    return result
 
 async def select_measurements_last(conn: Connection):
     q = """
