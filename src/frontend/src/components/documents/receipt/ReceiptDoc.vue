@@ -50,10 +50,9 @@ import type { DocGridApi } from '@/components/doc-grid/types';
 import type { SeriesFillPayload } from '../shared/fill-panel.js';
 import { provide } from 'vue';
 import { DOC_OPTIONS } from '@/components/doc/options';
-import { useReceiptMeta } from './useReceiptMeta';
-import type { MetaKey } from './useReceiptMeta';
+import { useReceiptMetaStore, MetaKey } from '@/storeReceiptMeta.js';
 
-const meta = useReceiptMeta();
+const meta = useReceiptMetaStore();
 onMounted(meta.load);
 provide(DOC_OPTIONS, (key) => meta.options(key as MetaKey));
 

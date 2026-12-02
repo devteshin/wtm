@@ -281,6 +281,11 @@ class ClientAPI {
         return this.request(`${BASE_URL}/processing_schemes`);
     }
 
+    async fetchReceiptMeta(): Promise<frontend.IReceiptMeta> {
+        return this.requestSafe(() =>
+            this.request<frontend.IReceiptMeta>(`${BASE_URL}/receipt/meta`));
+    }
+
     async fetchMetricsInventoryAging(params: frontend.IMetricsInventoryAgingQueryParams = {}) {
         this.checkToken();
 

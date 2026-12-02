@@ -1,7 +1,7 @@
 // src/documents/receipt/receipt.config.ts
 import type { DocColDef } from '@/components/doc-grid/types';
 import type { HeaderFieldDef } from '@/components/doc/types';
-import { useReceiptMeta, type MetaKey } from './useReceiptMeta';
+import { useReceiptMetaStore, type MetaKey } from '@/storeReceiptMeta';
 
 export type ReceiptRow = {
   id: number;
@@ -40,7 +40,7 @@ export const emptyRow = (): ReceiptRow => ({
   material: null, materialKind: null, tareNum: null, gross: null, net: null, tareKind: null,
 });
 
-const meta = useReceiptMeta();
+const meta = useReceiptMetaStore();
 const names = (key: MetaKey) => meta.options(key).map((o) => o.name);
 
 const fmt2 = (v: unknown): string =>

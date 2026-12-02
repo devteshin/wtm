@@ -417,6 +417,42 @@ async def select_processing_scheme_measurements(conn: Connection, ps_id: int = 0
 
     return scheme_measurements
 
+async def select_receipt_meta(conn: Connection):
+    q_stock = "SELECT id, name FROM stock WHERE app = 1"
+    q_element = "SELECT code as id, name FROM element WHERE type <> 0 ORDER BY code"
+    q_supplier = "SELECT id, name FROM companies ORDER BY name"
+    q_tare_options = "SELECT type_id as id, id as name FROM tare WHERE app = 1 ORDER BY id"
+    q_shape_options = "SELECT id, shape_name as name FROM material_shape_type WHERE type = 0 ORDER BY id"    
+
+    async with conn.cursor() as cur:
+        await cur.execute(q_stock)
+        stock_list = await cur.fetchall()
+
+        await cur.execute(q_element)
+        material_group_list = await cur.fetchall()
+
+        await cur.execute(q_supplier)
+        supplier_list = await cur.fetchall()
+
+        await cur.execute(q_tare_options)
+        tare_options = await cur.fetchall()
+
+        await cur.execute(q_shape_options)
+        shape_options = await cur.fetchall()
+
+    material_list = await select_materials_list(conn)
+    operation_list = await select_operations_list(conn)
+
+    return {
+        "material_list": material_list,
+        "stock_list": stock_list,
+        "material_group_list": material_group_list,
+        "supplier_list": supplier_list,
+        "operation_list": operation_list,
+        "tare_options": tare_options,
+        "shape_options": shape_options
+    }
+
 
 async def select_measurements_last(conn: Connection):
     q = """

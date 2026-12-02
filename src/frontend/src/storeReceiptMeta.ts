@@ -1,0 +1,59 @@
+// src/storeReceiptMeta.ts
+import { defineStore } from 'pinia';
+import { ref, computed } from 'vue';
+import useApplicationStore from '@/store';
+
+export type MetaKey =
+  | 'materials' | 'warehouses' | 'supplierWhs' | 'suppliers'
+  | 'operations' | 'materialKinds' | 'tareKinds';
+
+const EMPTY: Record<MetaKey, frontend.IMetaOption[]> = {
+  materials: [], warehouses: [], supplierWhs: [], suppliers: [],
+  operations: [], materialKinds: [], tareKinds: [],
+};
+
+export const useReceiptMetaStore = defineStore('receipt_meta', () => {
+  const appStore = useApplicationStore();
+  const api = appStore.api;
+
+  const lists = ref<Record<MetaKey, frontend.IMetaOption[]>>({ ...EMPTY });
+  const loading = ref(false);
+  const loaded = ref(false);
+  const error = ref<string | null>(null);
+
+  const ready = computed(() => loaded.value && error.value === null);
+
+  function apply(data: frontend.IReceiptMeta): void {
+    lists.value = {
+      materials:     data.material_list,
+      warehouses:    data.stock_list,
+      supplierWhs:   data.stock_list,
+      suppliers:     data.supplier_list,
+      operations:    data.operation_list,
+      materialKinds: data.shape_options,
+      tareKinds:     data.tare_options,
+    };
+  }
+
+  function load(): Promise<void> {
+    if (loading.value || loaded.value) return Promise.resolve();
+    loading.value = true;
+    error.value = null;
+    return api.fetchReceiptMeta()
+      .then((body) => { apply(body); loaded.value = true; })
+      .catch((e: unknown) => {
+        error.value = e instanceof Error ? e.message : 'Не удалось загрузить справочники';
+      })
+      .finally(() => { loading.value = false; });
+  }
+
+  function options(key: MetaKey): frontend.IMetaOption[] {
+    return lists.value[key];
+  }
+
+  function keys(): MetaKey[] {
+    return Object.keys(lists.value) as MetaKey[];
+  }
+
+  return { lists, loading, loaded, ready, error, load, options, keys };
+});
