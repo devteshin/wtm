@@ -453,46 +453,50 @@ async def select_receipt_meta(conn: Connection):
         "shape_options": shape_options
     }
 
-async def select_receipt_docs(conn: Connection, doc_id: int, doc_number: str):
+async def select_receipt_docs(conn: Connection, doc_id: int | None, doc_number: str | None):
+    if doc_id is None and not doc_number:
+        raise ValueError("doc_id or doc_number required")
+
     q_docs = """
-    SELECT 	id, doc_number, doc_date, operation AS operation_id, car_number, car_brand, car_driver, stock, stock_from, arrival_doc_type, 
-        supplier_id, pr_doc_id FROM arrival_doc 
+        SELECT id, doc_number, doc_date, operation AS operation_id, car_number,
+               car_brand, car_driver, stock, stock_from, arrival_doc_type,
+               supplier_id, pr_doc_id
+        FROM arrival_doc
     """
-    if doc_id:
+    if doc_id is not None:
         q_docs += " WHERE id = %(doc_id)s"
     else:
         q_docs += " WHERE doc_number = %(doc_number)s"
+
     q_doc_items = """
-    SELECT a.material AS material_id, a.tare_id, md.tare_mark, tare.type_id AS tare_type_id
-        , gross_weight, net_weight, shapes.shape_ids AS shape_ids, next_operation_flag 
-    FROM
-        arrival AS a
-    LEFT JOIN material_data AS md ON a.key_material = md.key_material
-    LEFT JOIN tare ON tare.id = md.tare_type    
-    LEFT JOIN (
-        SELECT key_material, JSON_ARRAYAGG(shape_id) AS shape_ids FROM material_shapes
-        GROUP BY key_material
-    ) shapes ON shapes.key_material = md.key_material
-    WHERE 
-        doc_id = %(doc_id)s
+        SELECT a.material AS material_id, a.tare_id, md.tare_mark,
+               tare.type_id AS tare_type_id,
+               gross_weight, net_weight, shapes.shape_ids AS shape_ids,
+               next_operation_flag
+        FROM arrival AS a
+        LEFT JOIN material_data AS md ON a.key_material = md.key_material
+        LEFT JOIN tare ON tare.id = md.tare_type
+        LEFT JOIN (
+            SELECT key_material, JSON_ARRAYAGG(shape_id) AS shape_ids
+            FROM material_shapes GROUP BY key_material
+        ) shapes ON shapes.key_material = md.key_material
+        WHERE doc_id = %(doc_id)s
+        ORDER BY a.tare_id
     """
 
-    result = {}
+    result: dict = {"docs": []}
     async with conn.cursor() as cur:
         await cur.execute(q_docs, {"doc_id": doc_id, "doc_number": doc_number})
         docs = await cur.fetchall()
-        if len(docs) > 1:
-            result = {
-                "docs": docs
-            }
-        elif len(docs) == 1:
-            doc_id = docs[0].get("id")   
+        if len(docs) == 1:
+            doc_id = docs[0].get("id")
             await cur.execute(q_doc_items, {"doc_id": doc_id})
             doc_items = await cur.fetchall()
-            docs["doc_items"] = doc_items
-            result = {
-                "docs": docs
-            }
+            for item in doc_items:
+                if isinstance(item.get("shape_ids"), str):
+                    item["shape_ids"] = json.loads(item["shape_ids"])
+            docs[0]["doc_items"] = doc_items
+        result["docs"] = docs
     return result
 
 async def select_measurements_last(conn: Connection):

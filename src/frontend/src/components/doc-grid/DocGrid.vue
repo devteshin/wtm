@@ -18,6 +18,9 @@ import {
 } from 'ag-grid-community';
 import { useEditableGrid } from '@/components/doc-grid/useEditableGrid';
 import type { DocColDef } from './types';
+import SelectEditor from './editors/SelectEditor.vue';
+import MultiSelectEditor from './editors/MultiSelectEditor.vue';
+
 
 const props = defineProps<{
   /** начальные строки; дальше массив живёт внутри — наружу через v-model:rows */
@@ -89,6 +92,11 @@ const canEdit = (params: EditableCallbackParams): boolean => {
 };
 
 const gridOptions: GridOptions = {
+  // кастомные cell-редакторы: ключ = строка в cellEditor конфига колонки
+  components: {
+    SelectEditor,
+    MultiSelectEditor,
+  },  
   columnDefs: props.columns as GridOptions['columnDefs'],
   rowData: rows.value,
   defaultColDef: {

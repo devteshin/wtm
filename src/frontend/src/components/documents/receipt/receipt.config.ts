@@ -4,13 +4,15 @@ import type { HeaderFieldDef } from '@/components/doc/types';
 import { useReceiptMetaStore, type MetaKey } from '@/storeReceiptMeta';
 
 export type ReceiptRow = {
-  id: number;
-  material: string|null;        // материал
-  materialKind: string | null;  // вид материала
-  tareNum: number | null;       // № тары
-  gross: number | null;         // вес брутто
-  net: number | null;           // вес нетто
-  tareKind: string | null;      // вид тары
+  id: number;                    // локальный, для грида (emptyRow)
+  material: number | null;       // material_id
+  materialKind: number[] | null; // shape_ids
+  tareNum: number | null;        // № тары = tare_id
+  tareMark: string | null;       // марка тары
+  gross: number | null;
+  net: number | null;
+  tareKind: number | null;       // tare_type_id
+  nextOperationFlag: number | null;
 };
 
 export type ReceiptDocData = {
@@ -37,11 +39,18 @@ export const createDoc = (): ReceiptDocData => ({
 let rowSeq = 0;
 export const emptyRow = (): ReceiptRow => ({
   id: ++rowSeq,
-  material: null, materialKind: null, tareNum: null, gross: null, net: null, tareKind: null,
+  material: null, materialKind: null, tareNum: null, tareMark: null,
+  gross: null, net: null, tareKind: null, nextOperationFlag: null,
 });
 
 const meta = useReceiptMetaStore();
 const names = (key: MetaKey) => meta.options(key).map((o) => o.name);
+
+const nameOf = (key: MetaKey, id: number | null | undefined): string =>
+  id === null || id === undefined
+    ? ''
+    : meta.options(key).find((o) => o.id === id)?.name ?? `#${id}`;
+
 
 const fmt2 = (v: unknown): string =>
   v === null || v === undefined ? '' : Number(v).toFixed(2);
@@ -76,18 +85,27 @@ export const headerFields: HeaderFieldDef[] = assertKeys([
 export const columns: DocColDef<ReceiptRow>[] = [
   {
     field: 'material', headerName: 'Материал',
-    cellEditor: 'agSelectCellEditor',
-    cellEditorParams: () => ({ values: names('materials') }),
+    cellEditor: 'SelectEditor',
+    cellEditorParams: () => ({ options: meta.options('materials') }),
+    valueFormatter: (p) => nameOf('materials', (p as { value: number | null }).value),
   },
   {
     field: 'materialKind', headerName: 'Вид материала',
-    cellEditor: 'agSelectCellEditor',
-    cellEditorParams: () => ({ values: names('materialKinds') }),
+    cellEditor: 'MultiSelectEditor',
+    cellEditorParams: () => ({ options: meta.options('materialKinds') }),
+    valueFormatter: (p) => {
+      const ids = (p as { value: number[] | null }).value;
+      return ids?.map((id) => nameOf('materialKinds', id)).join(', ') ?? '';
+    },
   },
   {
     field: 'tareNum', headerName: '№ тары', type: 'rightAligned', maxWidth: 140,
     cellEditor: 'agNumberCellEditor', cellEditorParams: { precision: 0 },
     fillMode: 'increment',
+  },
+  {
+    field: 'tareMark', headerName: 'Марка тары',
+    cellEditor: 'agTextCellEditor',
   },
   {
     field: 'gross', headerName: 'Вес брутто', type: 'rightAligned',
@@ -101,8 +119,9 @@ export const columns: DocColDef<ReceiptRow>[] = [
   },
   {
     field: 'tareKind', headerName: 'Вид тары',
-    cellEditor: 'agSelectCellEditor',
-    cellEditorParams: () => ({ values: names('tareKinds') }),
+    cellEditor: 'SelectEditor',
+    cellEditorParams: () => ({ options: meta.options('tareKinds') }),
+    valueFormatter: (p) => nameOf('tareKinds', (p as { value: number | null }).value),
   },
 ];
 
@@ -122,5 +141,10 @@ export function validateDoc(doc: ReceiptDocData, rows: ReceiptRow[]): string[] {
       errors.push(`Строка ${r.id}: вес нетто больше веса брутто`);
     }
   }
+
+  for (const r of filled) {
+  if (r.tareNum === null) errors.push(`Строка ${r.id}: не указан номер тары`);
+}
+
   return errors;
 }

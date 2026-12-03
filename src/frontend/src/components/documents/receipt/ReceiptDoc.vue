@@ -50,9 +50,14 @@ import type { DocGridApi } from '@/components/doc-grid/types';
 import type { SeriesFillPayload } from '../shared/fill-panel.js';
 import { provide } from 'vue';
 import { DOC_OPTIONS } from '@/components/doc/options';
-import { useReceiptMetaStore, MetaKey } from '@/storeReceiptMeta.js';
+import { useReceiptMetaStore, type MetaKey } from '@/storeReceiptMeta.js';
+import { docToState } from './receipt.mapping';
+import useApplicationStore from '@/store';
 
 const meta = useReceiptMetaStore();
+const appStore = useApplicationStore();
+const api = appStore.api;
+
 onMounted(meta.load);
 provide(DOC_OPTIONS, (key) => meta.options(key as MetaKey));
 
@@ -108,12 +113,42 @@ const removeSelected = (): void => {
   gridRef.value?.removeSelectedRows();
 };
 
-// ---------- кнопки документа (пакетная модель: серверные вызовы — заглушки) ----------
-const onOpen = (): void => {
-  // позже: проверка блокировки → захват → загрузка шапки;
-  // строки: из staging, если сессия жива, иначе из основной таблицы
-  ElMessage.info('Загрузка документа — заглушка');
+const opening = ref(false);
+const pickDocs = ref<frontend.IReceiptDoc[] | null>(null); // null = диалог закрыт
+
+const onOpen = async (): Promise<void> => {
+  const docNumber = doc.value.docNum.trim();
+  if (!docNumber) {
+    ElMessage.warning('Укажите номер документа');
+    return;
+  }
+  if (!meta.ready) await meta.load(); // мета нужна для имён в селектах
+  opening.value = true;
+  try {
+    const res = await api.fetchReceiptDoc({ doc_number: docNumber });
+    if (!res.docs.length) {
+      ElMessage.warning('Документ не найден');
+      return;
+    }
+    if (res.docs.length === 1) {
+      applyDoc(res.docs[0]);
+      return;
+    }
+    pickDocs.value = res.docs; // несколько — диалог подбора
+  } catch (e) {
+    ElMessage.error(e instanceof Error ? e.message : 'Ошибка загрузки документа');
+  } finally {
+    opening.value = false;
+  }
 };
+
+function applyDoc(d: frontend.IReceiptDoc): void {
+  const { header, rows: loadedRows } = docToState(d);
+  doc.value = header;
+  gridRef.value?.clearAll();
+  gridRef.value?.appendRows(loadedRows);
+  pickDocs.value = null;
+}
 
 const onSave = (): void => {
   const errors = validateDoc(doc.value, rows.value);

@@ -260,20 +260,29 @@ async def get_receipt_meta(request: Request):
     return await jsonify(rows, request)
 
 async def get_receipt_docs(request: Request):
-    try:
-        doc_id = int(request.query.get("doc_id") or 0)
-    except ValueError:
-        return await jsonify({"detail": "id должен быть числом"}, request, status=400)
-    if doc_id < 0:
-        return await jsonify({"detail": "id должен быть больше нуля"}, request, status=400)
-
+    doc_id_raw = request.query.get("doc_id")
     doc_number = request.query.get("doc_number") or None
 
-    async with request.app["db"].acquire() as conn:
-        data = await select_receipt_docs(conn, doc_id, doc_number)
+    doc_id: int | None = None
+    if doc_id_raw is not None:
+        try:
+            doc_id = int(doc_id_raw)
+        except ValueError:
+            return await jsonify({"detail": "doc_id должен быть числом"}, request, status=400)
+        if doc_id <= 0:
+            return await jsonify({"detail": "doc_id должен быть больше нуля"}, request, status=400)
+
+    if doc_id is None and not doc_number:
+        return await jsonify({"detail": "Нужен doc_id или doc_number"}, request, status=400)
+
+    try:
+        async with request.app["db"].acquire() as conn:
+            data = await select_receipt_docs(conn, doc_id, doc_number)
+    except Exception:
+        # logger.exception("get_receipt_docs failed") — на ваше логирование
+        return await jsonify({"detail": "Внутренняя ошибка сервера"}, request, status=500)
 
     return await jsonify(data, request)
-
 
 async def get_measurements_last(request: Request):
     async with request.app["db"].acquire() as conn:

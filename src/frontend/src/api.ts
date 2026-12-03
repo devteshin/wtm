@@ -287,9 +287,9 @@ class ClientAPI {
     }
 
     async fetchReceiptDoc(params: {
-        doc_id?: number;
-        doc_number?: string;
-        }): Promise<frontend.IReceiptDocs> {
+    doc_id?: number;
+    doc_number?: string;
+    }): Promise<frontend.IReceiptDocs> {
     if (!params.doc_id && !params.doc_number) {
         throw new Error('fetchReceiptDoc: требуется doc_id или doc_number');
     }
@@ -297,7 +297,6 @@ class ClientAPI {
     return this.requestSafe(() =>
         this.request<frontend.IReceiptDocs>(`${BASE_URL}/receipt/docs/${qs ? `?${qs}` : ''}`));
     }
-
 
     async fetchMetricsInventoryAging(params: frontend.IMetricsInventoryAgingQueryParams = {}) {
         this.checkToken();
