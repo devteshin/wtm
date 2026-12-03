@@ -419,7 +419,7 @@ async def select_processing_scheme_measurements(conn: Connection, ps_id: int = 0
 
 async def select_receipt_meta(conn: Connection):
     q_stock = "SELECT id, name FROM stock WHERE app = 1"
-    q_element = "SELECT element_id as id code as name FROM element WHERE type <> 0 ORDER BY code"
+    q_element = "SELECT element_id as id, code as name FROM element WHERE type <> 0 ORDER BY code"
     q_supplier = "SELECT id, name FROM companies ORDER BY name"
     q_tare_options = "SELECT type_id as id, id as name FROM tare WHERE app = 1 ORDER BY id"
     q_shape_options = "SELECT id, shape_name as name FROM material_shape_type WHERE type = 0 ORDER BY id"    
