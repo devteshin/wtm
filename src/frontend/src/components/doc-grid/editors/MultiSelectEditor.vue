@@ -11,6 +11,7 @@ const v2Options = computed(() =>
 );
 
 const value = ref<number[]>([]);
+const dropdownOpen = ref(false);
 
 onMounted(() => {
   const initial = props.params.value;
@@ -20,9 +21,23 @@ onMounted(() => {
 function getValue(): number[] | null {
   return value.value.length ? value.value : null;
 }
+
 function commit(): void {
   props.params.stopEditing();
 }
+
+function onVisibleChange(v: boolean): void {
+  dropdownOpen.value = v;
+  if (!v) commit();
+}
+
+function onEsc(e: KeyboardEvent): void {
+  // EP уже отработал свой Esc (он слушает глубже, на инпуте).
+  // Не даём событию дойти до AG Grid — иначе грид отменит правку целиком.
+  e.stopPropagation();
+  if (!dropdownOpen.value) commit();
+}
+
 defineExpose({ getValue });
 </script>
 
@@ -37,7 +52,8 @@ defineExpose({ getValue });
     :teleported="false"
     size="small"
     class="multi-editor"
-    @visible-change="(v: boolean) => !v && commit()"
+    @visible-change="onVisibleChange"
+    @keydown.esc="onEsc"
   >
   </el-select-v2>
 </template>

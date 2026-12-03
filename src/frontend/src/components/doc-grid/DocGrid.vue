@@ -1,6 +1,6 @@
 <!-- src/components/grid/DocGrid.vue -->
 <template>
-  <div ref="wrapRef" class="grid-wrap">
+  <div ref="wrapRef" class="grid-wrap" :class="{ 'is-focused': gridFocused }">
     <AgGridVue :grid-options="gridOptions" class="grid-fill" />
     <!-- маркер fill handle: у последней отредактированной ячейки -->
     <div v-if="handleVisible" class="fill-handle" :style="handleStyle"
@@ -9,7 +9,7 @@
 </template>
 
 <script setup lang="ts" generic="T extends { id: number | string }">
-import { ref, watch, computed, shallowRef } from 'vue';
+import { ref, watch, computed, shallowRef, onMounted, onBeforeUnmount } from 'vue';
 import { AgGridVue } from 'ag-grid-vue3';
 import {
   themeQuartz,
@@ -111,7 +111,6 @@ const gridOptions: GridOptions = {
   // Enter после ввода уводит фокус вниз по колонке — как в Excel
   enterNavigatesVerticallyAfterEdit: true,
   undoRedoCellEditing: true,
-  stopEditingWhenCellsLoseFocus: true,
   rowSelection: { mode: 'multiRow', checkboxes: true, headerCheckbox: true },
   theme: themeQuartz.withParams({
     cellHorizontalPadding: 8,
@@ -139,6 +138,25 @@ const gridOptions: GridOptions = {
   },
   onBodyScroll: handlers.onBodyScroll,
 };
+
+const gridFocused = ref(false);
+
+const onFocusIn = (): void => { gridFocused.value = true; };
+const onFocusOut = (e: FocusEvent): void => {
+  if (!wrapRef.value) return;
+  const to = e.relatedTarget as Node | null;
+  if (!to || !wrapRef.value.contains(to)) gridFocused.value = false;
+};
+
+onMounted(() => {
+  wrapRef.value?.addEventListener('focusin', onFocusIn);
+  wrapRef.value?.addEventListener('focusout', onFocusOut);
+});
+onBeforeUnmount(() => {
+  wrapRef.value?.removeEventListener('focusin', onFocusIn);
+  wrapRef.value?.removeEventListener('focusout', onFocusOut);
+});
+
 
 defineExpose({ ...commands, selectedCount });
 </script>
@@ -201,5 +219,9 @@ defineExpose({ ...commands, selectedCount });
   overflow: hidden;
 }
 
+/* маркер виден, только пока фокус внутри грида */
+.grid-wrap:not(.is-focused) .fill-handle {
+  display: none;
+}
 
 </style>
