@@ -654,6 +654,7 @@ declare namespace frontend {
         gross_weight: number;
         net_weight: number;
         shape_ids: number[]|null;
+        material_group_id: number;
         next_operation_flag: number|null;
     }
 

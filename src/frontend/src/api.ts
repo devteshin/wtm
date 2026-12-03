@@ -295,7 +295,7 @@ class ClientAPI {
     }
     const qs = this.buildQuery(params);
     return this.requestSafe(() =>
-        this.request<frontend.IReceiptDocs>(`${BASE_URL}/receipt/docs/${qs ? `?${qs}` : ''}`));
+        this.request<frontend.IReceiptDocs>(`${BASE_URL}/receipt/docs${qs ? `?${qs}` : ''}`));
     }
 
     async fetchMetricsInventoryAging(params: frontend.IMetricsInventoryAgingQueryParams = {}) {

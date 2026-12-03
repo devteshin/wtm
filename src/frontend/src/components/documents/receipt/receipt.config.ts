@@ -6,6 +6,7 @@ import { useReceiptMetaStore, type MetaKey } from '@/storeReceiptMeta';
 export type ReceiptRow = {
   id: number;                    // локальный, для грида (emptyRow)
   material: number | null;       // material_id
+  materialGroup: number| null;   // группа материала - Mo, W, Zn и т.д. 
   materialKind: number[] | null; // shape_ids
   tareNum: number | null;        // № тары = tare_id
   tareMark: string | null;       // марка тары
@@ -39,7 +40,7 @@ export const createDoc = (): ReceiptDocData => ({
 let rowSeq = 0;
 export const emptyRow = (): ReceiptRow => ({
   id: ++rowSeq,
-  material: null, materialKind: null, tareNum: null, tareMark: null,
+  material: null, materialKind: null, materialGroup: null, tareNum: null, tareMark: null,
   gross: null, net: null, tareKind: null, nextOperationFlag: null,
 });
 
@@ -86,17 +87,30 @@ export const columns: DocColDef<ReceiptRow>[] = [
   {
     field: 'material', headerName: 'Материал',
     cellEditor: 'SelectEditor',
+    cellEditorPopup: true,
+    cellEditorPopupPosition: 'under',
     cellEditorParams: () => ({ options: meta.options('materials') }),
     valueFormatter: (p) => nameOf('materials', (p as { value: number | null }).value),
   },
   {
     field: 'materialKind', headerName: 'Вид материала',
     cellEditor: 'MultiSelectEditor',
+    cellEditorPopup: true,
+    cellEditorPopupPosition: 'under',
     cellEditorParams: () => ({ options: meta.options('materialKinds') }),
     valueFormatter: (p) => {
-      const ids = (p as { value: number[] | null }).value;
-      return ids?.map((id) => nameOf('materialKinds', id)).join(', ') ?? '';
+      const ids = (p as { value: unknown }).value;
+      if (!Array.isArray(ids)) return String(ids ?? ''); // pinned-строка итогов
+      return ids.map((id) => nameOf('materialKinds', id)).join(', ');
     },
+  },
+  {
+    field: 'materialGroup', headerName: 'Группа материала',
+    cellEditor: 'SelectEditor',
+    cellEditorPopup: true,
+    cellEditorPopupPosition: 'under',
+    cellEditorParams: () => ({ options: meta.options('materialGroups') }),
+    valueFormatter: (p) => nameOf('materialGroups', (p as { value: number | null }).value),
   },
   {
     field: 'tareNum', headerName: '№ тары', type: 'rightAligned', maxWidth: 140,
@@ -120,6 +134,8 @@ export const columns: DocColDef<ReceiptRow>[] = [
   {
     field: 'tareKind', headerName: 'Вид тары',
     cellEditor: 'SelectEditor',
+    cellEditorPopup: true,
+    cellEditorPopupPosition: 'under',
     cellEditorParams: () => ({ options: meta.options('tareKinds') }),
     valueFormatter: (p) => nameOf('tareKinds', (p as { value: number | null }).value),
   },

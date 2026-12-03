@@ -177,4 +177,29 @@ defineExpose({ ...commands, selectedCount });
 :deep(.ag-row-pinned) {
   font-weight: 600;
 }
+
+/* popup-редактор и селект занимают ячейку целиком */
+:deep(.ag-cell-inline-editing) {
+  padding: 0;
+  height: 100%;
+}
+
+:deep(.ag-cell-inline-editing .el-select-v2) {
+  height: 100%;
+}
+
+:deep(.ag-cell-inline-editing .el-select-v2__wrapper) {
+  height: 100%;
+  box-shadow: none;        /* гасим рамку фокуса EP */
+  border-radius: 0;        /* не плавает внутри прямоугольной ячейки */
+  flex-wrap: nowrap;
+  overflow: hidden;
+}
+
+:deep(.ag-cell-inline-editing .multi-editor .el-select-v2__selected-item) {
+  min-width: 0;
+  overflow: hidden;
+}
+
+
 </style>

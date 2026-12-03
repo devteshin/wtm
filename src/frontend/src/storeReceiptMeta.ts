@@ -5,11 +5,11 @@ import useApplicationStore from '@/store';
 
 export type MetaKey =
   | 'materials' | 'warehouses' | 'supplierWhs' | 'suppliers'
-  | 'operations' | 'materialKinds' | 'tareKinds';
+  | 'operations' | 'materialKinds' | 'materialGroups' | 'tareKinds';
 
 const EMPTY: Record<MetaKey, frontend.IMetaOption[]> = {
   materials: [], warehouses: [], supplierWhs: [], suppliers: [],
-  operations: [], materialKinds: [], tareKinds: [],
+  operations: [], materialKinds: [], materialGroups: [], tareKinds: [],
 };
 
 export const useReceiptMetaStore = defineStore('receipt_meta', () => {
@@ -31,6 +31,7 @@ export const useReceiptMetaStore = defineStore('receipt_meta', () => {
       suppliers:     data.supplier_list,
       operations:    data.operation_list,
       materialKinds: data.shape_options,
+      materialGroups: data.material_group_list,
       tareKinds:     data.tare_options,
     };
   }

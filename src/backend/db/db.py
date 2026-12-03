@@ -472,10 +472,11 @@ async def select_receipt_docs(conn: Connection, doc_id: int | None, doc_number: 
         SELECT a.material AS material_id, a.tare_id, md.tare_mark,
                tare.type_id AS tare_type_id,
                gross_weight, net_weight, shapes.shape_ids AS shape_ids,
-               next_operation_flag
+               e.element_id AS material_group_id, next_operation_flag
         FROM arrival AS a
         LEFT JOIN material_data AS md ON a.key_material = md.key_material
         LEFT JOIN tare ON tare.id = md.tare_type
+        LEFT JOIN element AS e ON e.code = md.material_group
         LEFT JOIN (
             SELECT key_material, JSON_ARRAYAGG(shape_id) AS shape_ids
             FROM material_shapes GROUP BY key_material

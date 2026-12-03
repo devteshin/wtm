@@ -1,30 +1,42 @@
+console.log('SelectEditor: module loaded');
+
 <script setup lang="ts">
-import { ref } from 'vue';
+import { ref, computed, onMounted } from 'vue';
+import type { ICellEditorParams } from 'ag-grid-community';
 
 const props = defineProps<{
-  options: frontend.IMetaOption[];
-  initial: number | null;
+  params: ICellEditorParams & { options: frontend.IMetaOption[] };
 }>();
-const emit = defineEmits<{ done: [value: number | null] }>();
+console.log('SelectEditor: setup run');
 
-const value = ref<number | null>(props.initial);
 
-function commit(): void {
-  emit('done', value.value ?? null);
-}
+const v2Options = computed(() =>
+  (props.params.options ?? []).map((o) => ({ label: o.name, value: o.id })),
+);
+
+const value = ref<number | null>(null);
+
+function getValue(): number | null { return value.value ?? null; }
+function commit(): void { props.params.stopEditing(); }
+defineExpose({ getValue });
+
+onMounted(() => {
+  console.log('SelectEditor: mounted, options:', Array.isArray(props.params.options)
+    ? props.params.options.length : props.params.options);
+});
+
 </script>
 
 <template>
-  <el-select
+  <el-select-v2
     v-model="value"
+    :options="v2Options"
+    :teleported="false"
     filterable
     default-first-option
-    :teleported="false"
     size="small"
-    class="cell-editor"
     @change="commit"
     @visible-change="(v: boolean) => !v && commit()"
   >
-    <el-option v-for="o in options" :key="o.id" :label="o.name" :value="o.id" />
-  </el-select>
+  </el-select-v2>
 </template>

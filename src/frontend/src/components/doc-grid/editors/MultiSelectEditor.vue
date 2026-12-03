@@ -1,31 +1,43 @@
 <script setup lang="ts">
-import { ref } from 'vue';
+import { ref, computed, onMounted } from 'vue';
+import type { ICellEditorParams } from 'ag-grid-community';
 
 const props = defineProps<{
-  options: frontend.IMetaOption[];
-  initial: number[] | null;
+  params: ICellEditorParams & { options: frontend.IMetaOption[] };
 }>();
-const emit = defineEmits<{ done: [value: number[] | null] }>();
 
-const value = ref<number[]>(props.initial ?? []);
+const v2Options = computed(() =>
+  (props.params.options ?? []).map((o) => ({ label: o.name, value: o.id })),
+);
 
-function commit(): void {
-  emit('done', value.value.length ? value.value : null);
+const value = ref<number[]>([]);
+
+onMounted(() => {
+  const initial = props.params.value;
+  value.value = Array.isArray(initial) ? initial : [];
+});
+
+function getValue(): number[] | null {
+  return value.value.length ? value.value : null;
 }
+function commit(): void {
+  props.params.stopEditing();
+}
+defineExpose({ getValue });
 </script>
 
 <template>
-  <el-select
+  <el-select-v2
     v-model="value"
+    :options="v2Options"
     multiple
     filterable
     default-first-option
+    collapse-tags
     :teleported="false"
     size="small"
     class="multi-editor"
-    @change="commit"
     @visible-change="(v: boolean) => !v && commit()"
   >
-    <el-option v-for="o in options" :key="o.id" :label="o.name" :value="o.id" />
-  </el-select>
+  </el-select-v2>
 </template>

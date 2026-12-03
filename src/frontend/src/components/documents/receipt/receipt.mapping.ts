@@ -19,8 +19,9 @@ export function docToState(doc: frontend.IReceiptDoc): {
 
   const rows = doc.doc_items.map((item) => {
     const row = emptyRow();
-    row.material = item.material_id || null;
+    row.material =  item.material_id ? Number(item.material_id) : null;
     row.materialKind = item.shape_ids ?? null;
+    row.materialGroup = item.material_group_id ?? null;
     row.tareNum = item.tare_id || null;
     row.tareMark = item.tare_mark || null;
     row.gross = item.gross_weight ?? null;
