@@ -2,6 +2,7 @@
 import type { DocColDef } from '@/components/doc-grid/types';
 import type { HeaderFieldDef } from '@/components/doc/types';
 import { useReceiptMetaStore, type MetaKey } from '@/storeReceiptMeta';
+import { formatTwoDecimal } from '@/utils/numberFormat';
 
 export type ReceiptRow = {
   id: number;                    // локальный, для грида (emptyRow)
@@ -46,8 +47,8 @@ export const emptyRow = (): ReceiptRow => ({
 
 const meta = useReceiptMetaStore();
 
-const nameOf = (key: MetaKey, id: number | null | undefined): string =>
-  id === null || id === undefined
+export const nameOf = (key: MetaKey, id: number | null | undefined): string =>
+  !id   // null | undefined | 0 — реквизит не задан
     ? ''
     : meta.options(key).find((o) => o.id === id)?.name ?? `#${id}`;
 
@@ -123,12 +124,12 @@ export const columns: DocColDef<ReceiptRow>[] = [
   {
     field: 'gross', headerName: 'Вес брутто', type: 'rightAligned',
     cellEditor: 'agNumberCellEditor', cellEditorParams: { precision: 2 },
-    valueFormatter: (p) => fmt2((p as { value: unknown }).value),
+    valueFormatter: (p) => formatTwoDecimal((p as { value: number | null }).value),
   },
   {
     field: 'net', headerName: 'Вес нетто', type: 'rightAligned',
     cellEditor: 'agNumberCellEditor', cellEditorParams: { precision: 2 },
-    valueFormatter: (p) => fmt2((p as { value: unknown }).value),
+    valueFormatter: (p) => formatTwoDecimal((p as { value: number | null }).value),
   },
   {
     field: 'tareKind', headerName: 'Вид тары',

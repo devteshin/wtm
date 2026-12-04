@@ -33,15 +33,28 @@
       </el-splitter-panel>
     </el-splitter>
 
-    <el-dialog v-model="pickOpen" title="Выберите документ" width="520px">
-      <el-table :data="pickDocs ?? []" @row-click="(d: frontend.IReceiptDoc) => { pickOpen = false; applyDoc(d); }"
-                highlight-current-row style="cursor: pointer">
-        <el-table-column prop="doc_number" label="Номер" />
-        <el-table-column prop="doc_date" label="Дата" />
-        <el-table-column prop="supplier_name" label="Поставщик" />
+    <el-dialog v-model="pickOpen" title="Выберите документ" width="660px">
+      <el-table
+        :data="pickDocs ?? []"
+        @row-click="onPickRow"
+        highlight-current-row
+        style="cursor: pointer"
+      >
+        <el-table-column prop="doc_number" label="Номер" width="140" />
+        <el-table-column label="Дата" width="100">
+          <template #default="{ row }">{{ new Date(row.doc_date).toLocaleDateString('ru-RU') }}</template>
+        </el-table-column>
+        <el-table-column label="Поставщик">
+          <template #default="{ row }">{{ nameOf('suppliers', row.supplier_id) }}</template>
+        </el-table-column>
+        <el-table-column label="Склад-поставщик">
+          <template #default="{ row }">{{ nameOf('supplierWhs', row.stock_from) }}</template>
+        </el-table-column>
+        <el-table-column label="Операция">
+          <template #default="{ row }">{{ nameOf('operations', row.operation_id) }}</template>
+        </el-table-column>
       </el-table>
     </el-dialog>
-
   </div>
 </template>
 
@@ -54,7 +67,7 @@ import DocTableToolbar from '@/components/doc-grid/DocTableToolbar.vue';
 import SeriesFillPanel from './fill/SeriesFillPanel.vue';
 import {
   columns, headerFields, emptyRow, createDoc, validateDoc,
-  type ReceiptRow, type ReceiptDocData,
+  type ReceiptRow, type ReceiptDocData, nameOf
 } from './receipt.config';
 import type { DocGridApi } from '@/components/doc-grid/types';
 import type { SeriesFillPayload } from '../shared/fill-panel.js';
@@ -168,6 +181,23 @@ const pickOpen = computed({
   set: (v: boolean) => { if (!v) pickDocs.value = null; },
 });
 
+async function onPickRow(d: frontend.IReceiptDoc): Promise<void> {
+  if (opening.value) return;           // защита от двойного клика
+  pickOpen.value = false;              // диалог закрываем сразу — не ждём сеть
+  opening.value = true;
+  try {
+    const res = await api.fetchReceiptDoc({ doc_id: d.id });
+    if (!res.docs.length) {
+      ElMessage.warning('Документ не найден');
+      return;
+    }
+    applyDoc(res.docs[0]);
+  } catch (e) {
+    ElMessage.error(e instanceof Error ? e.message : 'Ошибка загрузки документа');
+  } finally {
+    opening.value = false;
+  }
+}
 
 const onSave = (): void => {
   const errors = validateDoc(doc.value, rows.value);
