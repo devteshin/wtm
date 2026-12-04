@@ -45,7 +45,6 @@ export const emptyRow = (): ReceiptRow => ({
 });
 
 const meta = useReceiptMetaStore();
-const names = (key: MetaKey) => meta.options(key).map((o) => o.name);
 
 const nameOf = (key: MetaKey, id: number | null | undefined): string =>
   id === null || id === undefined

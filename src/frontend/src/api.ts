@@ -82,10 +82,15 @@ class ClientAPI {
 
     private async request<T>(url: string, init?: RequestInit): Promise<T> {
         this.checkToken();
+
         const response = await fetch(url, {
             ...init,
-            headers: this.requestHeaders(),
+            headers: {
+                ...(init?.headers as Record<string, string> | undefined),
+                ...this.requestHeaders(),
+            },
         });
+
         if (response.status === 403) {
             window.localStorage.removeItem("token");
             // TODO: заменить на unauthorizedHandler?.() из main.ts после подключения роутера

@@ -29,6 +29,8 @@ export default defineStore("app_store", () => {
     const materials_meta = ref<frontend.IMaterialsMeta | null>(null);
     /** список материалов id, name */
     const materials_list = ref<frontend.IMaterial | null>(null);
+    /** список операций id, name */
+    const operation_list = ref<frontend.IOperation | null>(null);
     /** данные измерения показателей */
     const measurements_data = ref<frontend.IMeasurementsData[]>([]);
     /** последние проведенные измерения показателей */
@@ -257,7 +259,7 @@ export default defineStore("app_store", () => {
 
     const searchOperations = (operation_substring: string, limit: number=50, with_load=true) => {
         if (with_load) loading.value = true;
-        return api.searchOperations(operation_substring, limit).then(body => materials_list.value = body).finally(() => {
+        return api.searchOperations(operation_substring, limit).then(body => operation_list.value = body).finally(() => {
             if (with_load) loading.value = false;
         });
     };

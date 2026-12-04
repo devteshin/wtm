@@ -1,4 +1,4 @@
-<!-- src/components/grid/DocGrid.vue -->
+<!-- src/components/doc-grid/DocGrid.vue -->
 <template>
   <div ref="wrapRef" class="grid-wrap" :class="{ 'is-focused': gridFocused }">
     <AgGridVue :grid-options="gridOptions" class="grid-fill" />

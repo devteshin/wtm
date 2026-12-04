@@ -6,14 +6,14 @@ declare namespace frontend {
         material_group_list: Array<IMaterialGroups>
         supplier_list: Array<ISupplier>
         process_list: Array<IProcess>
-        operation_list: Array<IOpertion>
+        operation_list: Array<IOperation>
         processing_schemes: Array<IProcessingScheme>
         zone_list: Array<IZoneList>
     }
 
     export type IMeasurementsMeta = {
         measurement_list: Array<IMeasurement> 
-        operation_list: Array<IOpertion>
+        operation_list: Array<IOperation>
         material_list: Array<IMaterial>
         indicators_list: Array<IIndicator>
         indicator_set_list: Array<IIndicatorSet>
@@ -70,11 +70,7 @@ declare namespace frontend {
         name: string
     }
     
-    export type IOpertion = {
-        id: number
-        name: string
-    }
-    
+   
     export type ISupplier = {
         id: number
         name: string
@@ -90,10 +86,9 @@ declare namespace frontend {
         name: string
     }
 
-    export type IStock = {
+    export type IOperation = {
         id: number
         name: string
-        tasks_count: number
     }
 
     export type IMaterialGroups = {
@@ -119,7 +114,7 @@ declare namespace frontend {
         rest_tare_amount: number
         rest_net_weight: number
         rest_gross_weight: number
-        [key: string]: number;
+        [key: string]: number | string;
     }    
 
     export type IMeasurementsData = {
@@ -326,7 +321,7 @@ declare namespace frontend {
         material_id: number
         rest_tare_amount: number
         rest_net_weight: number
-        [key: string]: number;
+        [key: string]: number | string; 
     }    
 
     export type ISelectionIndData = {
@@ -365,7 +360,7 @@ declare namespace frontend {
     }
 
     export type IMetricsInventoryAgingQueryParams = {
-        slice_date?: date;
+        slice_date?: string;
         slice_qty?: number;
         stock_ids?: string;
         supplier_ids? :string;
@@ -623,7 +618,7 @@ declare namespace frontend {
         supplier_list: IMetaOption[];
         operation_list: IMetaOption[];
         tare_options: ITareOption[];
-        shape_options: ITareOption[];
+        shape_options: IMetaOption[];
     }
 
     export interface IReceiptDocs {

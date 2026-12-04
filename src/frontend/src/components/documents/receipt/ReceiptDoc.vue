@@ -32,6 +32,16 @@
         </DocHeaderForm>
       </el-splitter-panel>
     </el-splitter>
+
+    <el-dialog v-model="pickOpen" title="Выберите документ" width="520px">
+      <el-table :data="pickDocs ?? []" @row-click="(d: frontend.IReceiptDoc) => { pickOpen = false; applyDoc(d); }"
+                highlight-current-row style="cursor: pointer">
+        <el-table-column prop="doc_number" label="Номер" />
+        <el-table-column prop="doc_date" label="Дата" />
+        <el-table-column prop="supplier_name" label="Поставщик" />
+      </el-table>
+    </el-dialog>
+
   </div>
 </template>
 
@@ -67,7 +77,6 @@ const doc = ref<ReceiptDocData>(createDoc());
 // ---------- табличная часть: зеркало DocGrid через v-model ----------
 const rows = ref<ReceiptRow[]>([]);
 const gridRef = ref<DocGridApi<ReceiptRow> | null>(null);
-const selectedCount = computed(() => gridRef.value?.selectedCount ?? 0);
 
 // ---------- итоги: предметная часть, DocGrid только рисует ----------
 const totalsRow = ref({ materialKind: 'Количество: 0', gross: 0, net: 0 });
@@ -123,6 +132,10 @@ const onOpen = async (): Promise<void> => {
     return;
   }
   if (!meta.ready) await meta.load(); // мета нужна для имён в селектах
+  if (!meta.ready) {
+    ElMessage.error(meta.error ?? 'Справочники не загружены — документ открыть нельзя');
+    return;
+  }  
   opening.value = true;
   try {
     const res = await api.fetchReceiptDoc({ doc_number: docNumber });
@@ -149,6 +162,12 @@ function applyDoc(d: frontend.IReceiptDoc): void {
   gridRef.value?.appendRows(loadedRows);
   pickDocs.value = null;
 }
+
+const pickOpen = computed({
+  get: () => pickDocs.value !== null,
+  set: (v: boolean) => { if (!v) pickDocs.value = null; },
+});
+
 
 const onSave = (): void => {
   const errors = validateDoc(doc.value, rows.value);
@@ -203,29 +222,6 @@ const onDeleteDoc = (): void => {
 .doc-split :deep(.right-panel) {
   min-width: 0;
   min-height: 0;
-}
-
-.series-toolbar {
-  display: flex;
-  align-items: flex-end;
-  gap: 12px;
-  flex-wrap: wrap;
-  margin-bottom: 12px;
-}
-
-.field {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-
-.num-input {
-  width: 110px;
-}
-
-.lbl {
-  font-size: 12px;
-  color: var(--el-text-color-secondary);
 }
 
 .right-panel {

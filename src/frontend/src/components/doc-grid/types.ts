@@ -1,7 +1,6 @@
-// src/components/grid/types.ts
+// src/components/doc-grid/types.ts
 import type {
-  ColDef, GridApi, RowNode, CellValueChangedEvent,
-} from 'ag-grid-community';
+  ColDef, GridApi } from 'ag-grid-community';
 
 /** Контекст для кастомного режима протягивания */
 export type FillContext<T> = {

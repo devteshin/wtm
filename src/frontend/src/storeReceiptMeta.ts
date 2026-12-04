@@ -25,27 +25,31 @@ export const useReceiptMetaStore = defineStore('receipt_meta', () => {
 
   function apply(data: frontend.IReceiptMeta): void {
     lists.value = {
-      materials:     data.material_list,
-      warehouses:    data.stock_list,
-      supplierWhs:   data.stock_list,
-      suppliers:     data.supplier_list,
-      operations:    data.operation_list,
-      materialKinds: data.shape_options,
-      materialGroups: data.material_group_list,
-      tareKinds:     data.tare_options,
+      materials:      data.material_list ?? [],
+      warehouses:     data.stock_list ?? [],
+      supplierWhs:    data.stock_list ?? [],
+      suppliers:      data.supplier_list ?? [],
+      operations:     data.operation_list ?? [],
+      materialKinds:  data.shape_options ?? [],
+      materialGroups: data.material_group_list ?? [],
+      tareKinds:      data.tare_options ?? [],
     };
   }
 
+  let inflight: Promise<void> | null = null;
+
   function load(): Promise<void> {
-    if (loading.value || loaded.value) return Promise.resolve();
+    if (loaded.value) return Promise.resolve();
+    if (inflight) return inflight;
     loading.value = true;
     error.value = null;
-    return api.fetchReceiptMeta()
+    inflight = api.fetchReceiptMeta()
       .then((body) => { apply(body); loaded.value = true; })
       .catch((e: unknown) => {
         error.value = e instanceof Error ? e.message : 'Не удалось загрузить справочники';
       })
-      .finally(() => { loading.value = false; });
+      .finally(() => { loading.value = false; inflight = null; });
+    return inflight;
   }
 
   function options(key: MetaKey): frontend.IMetaOption[] {
