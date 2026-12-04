@@ -303,6 +303,14 @@ class ClientAPI {
         this.request<frontend.IReceiptDocs>(`${BASE_URL}/receipt/docs${qs ? `?${qs}` : ''}`));
     }
 
+    async saveReceiptDoc(payload: frontend.IReceiptSavePayload): Promise<frontend.IReceiptSaveResult> {
+        return this.request<frontend.IReceiptSaveResult>(`${BASE_URL}/receipt/save`, {
+            method: "POST",
+            body: JSON.stringify(payload),
+        });
+    }
+
+
     async fetchMetricsInventoryAging(params: frontend.IMetricsInventoryAgingQueryParams = {}) {
         this.checkToken();
 

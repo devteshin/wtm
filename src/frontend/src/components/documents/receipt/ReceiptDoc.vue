@@ -24,7 +24,7 @@
           <template #actions>
             <div class="form-actions">
               <el-button @click="onOpen">Открыть</el-button>
-              <el-button type="primary" @click="onSave">Сохранить</el-button>
+              <el-button type="primary" :loading="saving" @click="onSave">Сохранить</el-button>
               <el-button @click="onClear">Очистить</el-button>
               <el-button type="danger" plain @click="onDeleteDoc">Удалить</el-button>
             </div>
@@ -74,7 +74,7 @@ import type { SeriesFillPayload } from '../shared/fill-panel.js';
 import { provide } from 'vue';
 import { DOC_OPTIONS } from '@/components/doc/options';
 import { useReceiptMetaStore, type MetaKey } from '@/storeReceiptMeta.js';
-import { docToState } from './receipt.mapping';
+import { docToState, stateToPayload } from './receipt.mapping';
 import useApplicationStore from '@/store';
 
 const meta = useReceiptMetaStore();
@@ -199,18 +199,25 @@ async function onPickRow(d: frontend.IReceiptDoc): Promise<void> {
   }
 }
 
-const onSave = (): void => {
+const saving = ref(false);
+
+const onSave = async (): Promise<void> => {
+  if (saving.value) return;                       // защита от двойного клика
   const errors = validateDoc(doc.value, rows.value);
   if (errors.length) {
     ElMessage.error(errors[0]);
     return;
   }
-  // позже: эндпоинт проведения — одна серверная транзакция:
-  // DELETE старых строк + INSERT новых + шапка; staging очищается
-  const filled = rows.value.filter((r) =>
-    r.tareNum !== null || r.gross !== null || r.net !== null);
-  console.log('Сохранение документа:', doc.value, filled);
-  ElMessage.success(`К сохранению строк: ${filled.length} (заглушка)`);
+  saving.value = true;
+  try {
+    const res = await api.saveReceiptDoc(stateToPayload(doc.value, rows.value));
+    doc.value = { ...doc.value, id: res.doc_id };
+    ElMessage.success('Документ сохранён');  
+  } catch (e) {
+    ElMessage.error(e instanceof Error ? e.message : 'Ошибка сохранения документа');
+  } finally {
+    saving.value = false;
+  }
 };
 
 const onClear = (): void => {

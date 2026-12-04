@@ -4,6 +4,8 @@ import type { HeaderFieldDef } from '@/components/doc/types';
 import { useReceiptMetaStore, type MetaKey } from '@/storeReceiptMeta';
 import { formatTwoDecimal } from '@/utils/numberFormat';
 
+export const RECEIPT_DOC_TYPE = 1;
+
 export type ReceiptRow = {
   id: number;                    // локальный, для грида (emptyRow)
   material: number | null;       // material_id
@@ -18,11 +20,11 @@ export type ReceiptRow = {
 };
 
 export type ReceiptDocData = {
+  id?: number; 
   docNum: string;
   docDate: string;
   supplierId: number | null;
   supplierWhId: number | null;
-  materialId: number | null;
   vehicle: string;
   brand: string;
   driver: string;
@@ -31,9 +33,10 @@ export type ReceiptDocData = {
 };
 
 export const createDoc = (): ReceiptDocData => ({
+  id: undefined,
   docNum: '',
   docDate: new Date().toISOString().slice(0, 10),
-  supplierId: null, supplierWhId: null, materialId: null,
+  supplierId: null, supplierWhId: null,
   vehicle: '', brand: '', driver: '',
   operationId: null, warehouseId: null,
 });

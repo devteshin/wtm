@@ -653,6 +653,35 @@ declare namespace frontend {
         next_operation_flag: number|null;
     }
 
+    export interface IReceiptRowSave {
+        tare_id: number;                    // обязательное число (валидация — след. итерация)
+        gross_weight: number;
+        net_weight: number;
+        material_id: number | null;
+        material_group_id: number | null;
+        tare_type_id: number | null;
+        tare_mark: string | null;
+        shape_ids: number[] | null;
+        next_operation_flag: number | null;
+    }
 
+    export interface IReceiptSavePayload {
+        doc_id?: number;                    // нет → новый документ
+        doc_type: number;
+        doc_number: string;
+        doc_date: string;
+        supplier_id: number;
+        stock_from: number;
+        operation_id: number;
+        stock: number;
+        car_number: string | null;
+        car_brand: string | null;
+        car_driver: string | null;
+        rows: IReceiptRowSave[];
+    }
+
+    export interface IReceiptSaveResult {
+        doc_id: number;
+    }
 
 }

@@ -1,15 +1,15 @@
-import { emptyRow, type ReceiptDocData, type ReceiptRow } from './receipt.config';
+import { RECEIPT_DOC_TYPE, emptyRow, type ReceiptDocData, type ReceiptRow } from './receipt.config';
 
 export function docToState(doc: frontend.IReceiptDoc): {
   header: ReceiptDocData;
   rows: ReceiptRow[];
 } {
   const header: ReceiptDocData = {
+    id: doc.id,                 // маркер «существующий документ» для следующего сохранения
     docNum: doc.doc_number,
     docDate: doc.doc_date.slice(0, 10),
     supplierId: doc.supplier_id || null,
     supplierWhId: doc.stock_from || null,
-    materialId: null, // умолчание для новых строк, из бэкенда не приходит
     vehicle: doc.car_number,
     brand: doc.car_brand,
     driver: doc.car_driver,
@@ -19,7 +19,7 @@ export function docToState(doc: frontend.IReceiptDoc): {
 
   const rows = doc.doc_items.map((item) => {
     const row = emptyRow();
-    row.material =  item.material_id ? Number(item.material_id) : null;
+    row.material = item.material_id ? Number(item.material_id) : null;
     row.materialKind = item.shape_ids ?? null;
     row.materialGroup = item.material_group_id ?? null;
     row.tareNum = item.tare_id || null;
@@ -32,4 +32,46 @@ export function docToState(doc: frontend.IReceiptDoc): {
   });
 
   return { header, rows };
+}
+
+/** Строка с хотя бы одним заполненным реквизитом. Валидация заменит этот фильтр. */
+export const isFilledRow = (r: ReceiptRow): boolean =>
+  (r.tareNum ?? 0) !== 0 ||
+  (r.gross ?? 0) !== 0 ||
+  (r.net ?? 0) !== 0 ||
+  r.material !== null ||
+  r.materialGroup !== null ||
+  r.tareKind !== null ||
+  (r.materialKind?.length ?? 0) > 0;
+
+/** Зеркально docToState: состояние → payload для POST /receipt/save.
+    Граница данных: 0 = «не задано» на бэкенде. Числовые обязательные поля строк
+    на этом этапе ?? 0 — до валидации, идентификаторы/тексты — null как есть. */
+export function stateToPayload(header: ReceiptDocData, rows: ReceiptRow[]): frontend.IReceiptSavePayload {
+  const payloadRows: frontend.IReceiptRowSave[] = rows.filter(isFilledRow).map((r) => ({
+    tare_id: r.tareNum ?? 0,                    // обязательное число (валидация — след. итерация)
+    gross_weight: r.gross ?? 0,
+    net_weight: r.net ?? 0,
+    material_id: r.material ?? null,
+    material_group_id: r.materialGroup ?? null,
+    tare_type_id: r.tareKind ?? null,
+    tare_mark: r.tareMark ?? null,
+    shape_ids: r.materialKind?.length ? r.materialKind : null,
+    next_operation_flag: r.nextOperationFlag ?? null,
+  }));
+
+  return {
+    doc_id: header.id,                          // undefined → бэкенд знает: новый документ
+    doc_type: RECEIPT_DOC_TYPE,
+    doc_number: header.docNum.trim(),
+    doc_date: header.docDate,
+    supplier_id: header.supplierId ?? 0,        // триада: ровно один реальный, остальные 0
+    stock_from: header.supplierWhId ?? 0,
+    operation_id: header.operationId ?? 0,
+    stock: header.warehouseId ?? 0,
+    car_number: header.vehicle ?? null,
+    car_brand: header.brand ?? null,
+    car_driver: header.driver ?? null,
+    rows: payloadRows,
+  };
 }
