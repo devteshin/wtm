@@ -210,7 +210,7 @@ const onSave = async (): Promise<void> => {
   }
   saving.value = true;
   try {
-    const res = await api.saveReceiptDoc(stateToPayload(doc.value, rows.value));
+    const res = await api.saveReceiptDoc(stateToPayload(doc.value, rows.value, nameOf));
     doc.value = { ...doc.value, id: res.doc_id };
     ElMessage.success('Документ сохранён');  
   } catch (e) {

@@ -1,4 +1,5 @@
 import { RECEIPT_DOC_TYPE, emptyRow, type ReceiptDocData, type ReceiptRow } from './receipt.config';
+import { type MetaKey } from '@/storeReceiptMeta';
 
 export function docToState(doc: frontend.IReceiptDoc): {
   header: ReceiptDocData;
@@ -47,16 +48,29 @@ export const isFilledRow = (r: ReceiptRow): boolean =>
 /** Зеркально docToState: состояние → payload для POST /receipt/save.
     Граница данных: 0 = «не задано» на бэкенде. Числовые обязательные поля строк
     на этом этапе ?? 0 — до валидации, идентификаторы/тексты — null как есть. */
-export function stateToPayload(header: ReceiptDocData, rows: ReceiptRow[]): frontend.IReceiptSavePayload {
+export function stateToPayload(
+  header: ReceiptDocData, 
+  rows: ReceiptRow[],
+  nameOf: (key: MetaKey, id: number) => string,
+): frontend.IReceiptSavePayload {
   const payloadRows: frontend.IReceiptRowSave[] = rows.filter(isFilledRow).map((r) => ({
     tare_id: r.tareNum ?? 0,                    // обязательное число (валидация — след. итерация)
     gross_weight: r.gross ?? 0,
     net_weight: r.net ?? 0,
     material_id: r.material ?? null,
     material_group_id: r.materialGroup ?? null,
+    material_group: r.materialGroup !== null
+      ? (nameOf('materialGroups', r.materialGroup) || null)   
+      : null,
     tare_type_id: r.tareKind ?? null,
+    tare_type: r.tareKind !== null
+      ? (nameOf('tareKinds', r.tareKind) || null)   
+      : null,
     tare_mark: r.tareMark ?? null,
     shape_ids: r.materialKind?.length ? r.materialKind : null,
+    shape: r.materialKind?.length
+      ? r.materialKind.map((id) => nameOf('materialKinds', id)).filter(Boolean).join(', ') || null
+      : null,    
     next_operation_flag: r.nextOperationFlag ?? null,
   }));
 

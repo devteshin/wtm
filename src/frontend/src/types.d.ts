@@ -659,9 +659,12 @@ declare namespace frontend {
         net_weight: number;
         material_id: number | null;
         material_group_id: number | null;
+        material_group: string | null;
         tare_type_id: number | null;
+        tare_type: string | null;
         tare_mark: string | null;
         shape_ids: number[] | null;
+        shape: string | null;
         next_operation_flag: number | null;
     }
 

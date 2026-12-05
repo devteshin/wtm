@@ -500,6 +500,77 @@ async def select_receipt_docs(conn: Connection, doc_id: int | None, doc_number: 
         result["docs"] = docs
     return result
 
+async def upsert_receipt_doc(conn, payload: dict) -> dict:
+    doc_id = payload.get("doc_id") or 0
+
+    doc_number_exists = await check_doc_number_arrival(conn, doc_id, payload["doc_number"])
+    if doc_number_exists:
+        raise DocumentExistsError(
+            f"Документ приема из производства '{payload['doc_number']}' уже существует."
+        )
+
+    async with conn.cursor() as cur:
+        try:
+            await cur.callproc("action_arrival_write_before")
+            await conn.begin()
+
+            await cur.execute(
+                """
+                INSERT INTO arrival_doc_tmp
+                    (doc_number, doc_date, operation, car_number, car_brand,
+                     car_driver, stock, stock_from, supplier_id)
+                VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)
+                """,
+                (payload["doc_number"], payload["doc_date"], payload["operation_id"],
+                 payload["car_number"], payload["car_brand"], payload["car_driver"],
+                 payload["stock"], payload["stock_from"], payload["supplier_id"]),
+            )
+
+            rows = [
+                (
+                    r["material_id"], r["tare_id"], r["tare_mark"], r["tare_type"],
+                    r["material_group_id"], r["shape_ids"], 1,
+                    r["gross_weight"], r["net_weight"],
+                    r["gross_weight"], r["net_weight"],
+                    r["gross_weight"], r["net_weight"],
+                    f"{r['material_id']}_{r['tare_id']}", 0, r["next_operation_flag"],
+                )
+                for r in payload["rows"]
+            ]
+            await cur.executemany(
+                """
+                INSERT INTO arrival_tmp
+                    (material, tare_id, tare_mark, tare_type, material_group, material_mark,
+                     tare_amount, gross_weight_arrival, net_weight_arrival,
+                     gross_weight_check, net_weight_check, gross_weight, net_weight,
+                     key_material, doc_id, next_operation_flag)
+                VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+                """,
+                rows,
+            )
+
+            await cur.callproc("action_arrival_write", [doc_id, 0])
+
+            if not doc_id:
+                await cur.execute("SELECT @last_id_arrival_doc AS last_id_arrival_doc")
+                result = await cur.fetchone()
+                doc_id = int(result["last_id_arrival_doc"])
+
+            err_string = await check_arrival_error(conn, "check_consumption_err")
+            if err_string:
+                raise ItemsConsumptionError(f"Есть списание по позициям: {err_string}.")
+
+            err_string = await check_arrival_error(conn, "check_extra_input_err")
+            if err_string:
+                raise ItemsConsumptionError(f"Повторный приход по позициям: {err_string}.")
+
+            await conn.commit()
+        except Exception:
+            await conn.rollback()
+            raise
+
+    return {"doc_id": doc_id}
+
 async def select_measurements_last(conn: Connection):
     q = """
     SELECT m.id AS measurement_id, m.name AS measurement
@@ -1423,7 +1494,6 @@ async def update_arrival(conn: Connection, stock_id: int, doc_id: int, doc_numbe
             , net_weight_arrival, gross_weight, net_weight, key_material, doc_id, next_operation_flag, material_mark)
             VALUES
         """ + arrival_values_string
-        print(q_insert_arrival_tmp)
 
     production_values_string = make_production_items_string(production_items)
     if production_values_string:

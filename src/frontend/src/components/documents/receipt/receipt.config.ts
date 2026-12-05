@@ -56,9 +56,6 @@ export const nameOf = (key: MetaKey, id: number | null | undefined): string =>
     : meta.options(key).find((o) => o.id === id)?.name ?? `#${id}`;
 
 
-const fmt2 = (v: unknown): string =>
-  v === null || v === undefined ? '' : Number(v).toFixed(2);
-
 /**
  * Проверка, что ключи справочников в select-полях существуют в мете документа.
  * Падает сразу при инициализации модуля, а не в рантайме при открытии селекта.

@@ -12,7 +12,7 @@ from db import (check_user, select_task, select_tasks, change_password, select_m
                 select_measurements_meta, select_measurements_data, select_measurements_last, select_measurements_chart,
                 insert_measurement_data, update_measurement_data, delete_measurement_data_value, upsert_measurement_data_value, delete_measurement_data,
                 fetch_measurement_kind, fetch_sample_kind, select_processing_scheme_measurements, select_processing_schemes,
-                select_scada_test_data, select_receipt_meta, select_receipt_docs
+                select_scada_test_data, select_receipt_meta, select_receipt_docs, upsert_receipt_doc
                 )
 
 from utils import jsonify
@@ -279,10 +279,23 @@ async def get_receipt_docs(request: Request):
         async with request.app["db"].acquire() as conn:
             data = await select_receipt_docs(conn, doc_id, doc_number)
     except Exception:
-        # logger.exception("get_receipt_docs failed") — на ваше логирование
         return await jsonify({"detail": "Внутренняя ошибка сервера"}, request, status=500)
 
     return await jsonify(data, request)
+
+
+# POST /api/receipt/save
+async def save_receipt_doc(request: Request):
+    payload = await request.json()
+    try:
+        async with request.app["db"].acquire() as conn:
+            result = await upsert_receipt_doc(conn, payload)
+    except DocumentExistsError as e:
+        raise HTTPConflict(text=json.dumps({"detail": str(e)}), content_type="application/json")
+    except ItemsConsumptionError as e:
+        raise HTTPBadRequest(text=json.dumps({"detail": str(e)}), content_type="application/json")
+    return await jsonify(result, request)
+
 
 async def get_measurements_last(request: Request):
     async with request.app["db"].acquire() as conn:
