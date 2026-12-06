@@ -687,4 +687,37 @@ declare namespace frontend {
         doc_id: number;
     }
 
+    export interface IReceiptContratMeta {
+        material_list: IMetaOption[]; // список материалов
+        indicator_set_list: Array<IIndicatorSet> 
+        supplier_list: IMetaOption[]; // поставщики
+        manufacturer_list: IMetaOption[]; // производители
+        contract_status_list: IMetaOption[]; // статусы договоров
+    }
+
+    export interface IReceiptContratDocs {
+        docs: IReceiptContratDoc[];
+    }
+
+    export interface IReceiptContractDoc {
+        id: number;
+        doc_number: string;
+        doc_date: string;
+        shipment_date: string;
+        receipt_date: string;
+        supplier_id: number; 
+        manufacturer_id: number;
+        status_id: number; 
+        doc_items: IReceiptContractDocItem[],
+    }
+
+    export interface IReceiptContractDocItem {
+        material_id: number;
+        indicator_id: number;
+        indicator_value: number;
+        net_weight: number;
+        price: number;
+    }
+
+
 }
