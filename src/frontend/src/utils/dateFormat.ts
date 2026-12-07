@@ -8,8 +8,7 @@ export const parseIsoDate = (iso: string): Date => {
 // «через N дн.» / «N дн. назад» — подпись под плановой датой
 export const relDateLabel = (iso: string | null): string => {
   if (!iso) return '';
-  const now = new Date();
-  now.setHours(0, 0, 0, 0);
+  const now = startOfToday();
   const diff = Math.round((parseIsoDate(iso).getTime() - now.getTime()) / 86400000);
   return diff >= 0 ? `через ${diff} дн.` : `${-diff} дн. назад`;
 };
@@ -17,3 +16,9 @@ export const relDateLabel = (iso: string | null): string => {
 // DD.MM.YYYY для read-only значений
 export const formatDateShort = (iso: string | null): string =>
   iso ? iso.split('-').reverse().join('.') : '—';
+
+export const startOfToday = (): Date => {
+  const now = new Date();
+  now.setHours(0, 0, 0, 0);
+  return now;
+};

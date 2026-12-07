@@ -1117,6 +1117,32 @@ class ClientAPI {
     return body;
     }
 
+    async fetchReceiptContractMeta(): Promise<frontend.IReceiptContratMeta> {
+        return this.requestSafe(() =>
+            this.request<frontend.IReceiptContratMeta>(`${BASE_URL}/receipt/contract/meta`));
+    }
+
+    async fetchReceiptContractDoc(params: { doc_id: number }): Promise<frontend.IReceiptContractDoc> {
+        if (!params.doc_id) {
+            throw new Error('fetchReceiptContractDoc: требуется doc_id');
+        }
+        const qs = this.buildQuery(params);
+        return this.requestSafe(() =>
+            this.request<frontend.IReceiptContractDoc>(`${BASE_URL}/receipt/contract/doc${qs ? `?${qs}` : ''}`));
+    }
+
+    async saveReceiptContractDoc(payload: frontend.IReceiptContractDoc): Promise<frontend.IReceiptContractSaveResult> {
+        return this.request<frontend.IReceiptContractSaveResult>(`${BASE_URL}/receipt/contract/save`, {
+            method: "POST",
+            body: JSON.stringify(payload),
+        });
+    }
+
+    async fetchReceiptContractDocs(): Promise<frontend.IReceiptContractDocs> {
+        return this.requestSafe(() =>
+            this.request<frontend.IReceiptContractDocs>(`${BASE_URL}/receipt/contract/docs`));
+    }
+
 
 }
 

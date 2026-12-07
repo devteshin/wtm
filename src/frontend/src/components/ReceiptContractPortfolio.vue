@@ -56,13 +56,18 @@
               <span class="detail-value">{{ formatCell(selected.doc_items.length, 'count') }}</span>
             </div>
             <div class="detail-row">
-              <span class="field-label">Отгрузка (план)</span>
-              <span class="detail-value">{{ formatDate(selected.shipment_date) }}</span>
+              <span class="field-label">Отгрузок</span>
+              <span class="detail-value">{{ formatCell(selected.schedule.length, 'count') }}</span>
             </div>
             <div class="detail-row">
-              <span class="field-label">Получение (план)</span>
-              <span class="detail-value">{{ formatDate(selected.receipt_date) }}</span>
+              <span class="field-label">Ближайшая отгрузка</span>
+              <span class="detail-value">{{ formatDateShort(nextShipment(selected)?.shipment_date ?? null) }}</span>
             </div>
+            <div class="detail-row">
+              <span class="field-label">Приход (партии)</span>
+              <span class="detail-value">{{ formatDateShort(nextShipment(selected)?.receipt_date ?? null) }}</span>
+            </div>
+
           </div>
           <el-button type="primary" class="open-btn" @click="emit('open', selected.id)">
             Открыть паспорт
@@ -82,6 +87,7 @@ import {
   fetchReceiptContractMeta,
   fetchReceiptContractDocs,
 } from '@/apiReceiptContract';
+import { parseIsoDate, startOfToday, formatDateShort } from '@/utils/dateFormat';
 
 const emit = defineEmits<{ (e: 'open', docId: number): void }>();
 
@@ -94,9 +100,7 @@ const formatCell = (value: unknown, type: string): string =>
   formatters[type]?.(value) ?? String(value ?? '—');
 
 const meta = ref<frontend.IReceiptContratMeta | null>(null);
-// допущение: IReceiptContratDocs — массив; если это обёртка { docs: [...] },
-// адаптер ниже уже её разбирает
-const rawDocs = ref<frontend.IReceiptContratDocs | null>(null);
+const rawDocs = ref<frontend.IReceiptContractDocs | null>(null);
 const docs = computed<frontend.IReceiptContractDoc[]>(() =>
   rawDocs.value?.docs ?? []);
 
@@ -114,10 +118,19 @@ const portfolioAmountLabel = computed(() =>
     ? `${formatTwoDecimal(totalAmount.value / 1_000_000)} млн ₽`
     : `${formatTwoDecimal(totalAmount.value)} ₽`);
 
-// «К отгрузке» — контракты в статусе «В работе»; сверить с бэкендом на этапе 3
-const STATUS_IN_WORK = 3;
-const shipmentCount = computed(() =>
-  docs.value.filter(d => d.status_id === STATUS_IN_WORK).length);
+// «К отгрузке» — контракты с отгрузкой сегодня или позже
+const isShipmentUpcoming = (doc: frontend.IReceiptContractDoc): boolean =>
+  doc.schedule.some(i =>
+    i.shipment_date && parseIsoDate(i.shipment_date).getTime() >= startOfToday().getTime());
+const shipmentCount = computed(() => docs.value.filter(isShipmentUpcoming).length);
+
+// первая партия с отгрузкой сегодня или позже; прошедшие — не «ближайшие»
+const nextShipment = (doc: frontend.IReceiptContractDoc): frontend.IReceiptContractScheduleItem | null =>
+  doc.schedule
+    .filter(i => i.shipment_date && parseIsoDate(i.shipment_date).getTime() >= startOfToday().getTime())
+    .sort((a, b) => (a.shipment_date ?? '').localeCompare(b.shipment_date ?? ''))[0] ?? null;
+
+
 
 // ---------- справочники: join имён на фронте ----------
 const partyNames = (doc: frontend.IReceiptContractDoc): string => {

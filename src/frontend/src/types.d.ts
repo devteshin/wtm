@@ -695,7 +695,7 @@ declare namespace frontend {
         contract_status_list: IMetaOption[]; // статусы договоров
     }
 
-    export interface IReceiptContratDocs {
+    export interface IReceiptContractDocs {
         docs: IReceiptContratDoc[];
     }
 
@@ -703,12 +703,11 @@ declare namespace frontend {
         id: number;
         doc_number: string;
         doc_date: string;
-        shipment_date: string;
-        receipt_date: string;
         supplier_id: number; 
         manufacturer_id: number;
         status_id: number; 
-        doc_items: IReceiptContractDocItem[],
+        doc_items: IReceiptContractDocItem[];
+        schedule: IReceiptContractScheduleItem[];
     }
 
     export interface IReceiptContractDocItem {
@@ -719,5 +718,14 @@ declare namespace frontend {
         price: number;
     }
 
+    export interface IReceiptContractScheduleItem {
+    shipment_date: string | null;  // YYYY-MM-DD
+    net_weight: number | null;     // кг
+    receipt_date: string | null;   // YYYY-MM-DD
+    }    
+
+    export interface IReceiptContractSaveResult {
+        doc_id: number;
+    }
 
 }

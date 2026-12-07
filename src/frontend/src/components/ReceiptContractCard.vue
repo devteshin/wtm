@@ -123,22 +123,48 @@
       </div>
     </section>
 
-    <!-- логистика: даты в бежевых плитках, как в демо -->
+    <!-- график поставок: таблица партий вместо двух дат -->
     <section class="card-section">
-      <div class="section-title">Логистика</div>
-      <div class="logistics-row">
-        <div class="date-tile">
-          <span class="field-label">Отгрузка (план)</span>
-          <el-date-picker v-model="form.shipment_date" type="date" :clearable="false"
-                          format="DD.MM.YYYY" value-format="YYYY-MM-DD" placeholder="—" />
-          <span class="tile-sub">{{ relDateLabel(form.shipment_date) }}</span>
-        </div>
-        <div class="date-tile">
-          <span class="field-label">Получение (план)</span>
-          <el-date-picker v-model="form.receipt_date" type="date" :clearable="false"
-                          format="DD.MM.YYYY" value-format="YYYY-MM-DD" placeholder="—" />
-          <span class="tile-sub">{{ relDateLabel(form.receipt_date) }}</span>
-        </div>
+      <div class="section-head">
+        <span class="section-title">График поставок</span>
+        <el-button v-if="editable" :icon="Plus" @click="addScheduleItem">Добавить отгрузку</el-button>
+      </div>
+      <div class="table-wrapper">
+        <el-table ref="scheduleTableRef" :data="form.schedule" show-summary
+                  :summary-method="getScheduleSummary" scrollbar-always-on
+                  empty-text="Отгрузки не запланированы">
+          <el-table-column label="Отгрузка" prop="shipment_date" min-width="160">
+            <template #default="{ row }">
+              <el-date-picker v-if="editable" v-model="row.shipment_date" type="date"
+                              :clearable="false" format="DD.MM.YYYY" value-format="YYYY-MM-DD"
+                              placeholder="—" style="width: 100%" />
+              <span v-else>{{ formatDateShort(row.shipment_date) }}</span>
+            </template>
+          </el-table-column>
+          <el-table-column label="Вес, кг" prop="net_weight" width="140" align="right">
+            <template #default="{ row }">
+              <el-input-number v-if="editable" v-model="row.net_weight" class="num-input"
+                              :controls="false" :precision="WEIGHT_PRECISION" :min="0" />
+              <span v-else class="cell-value">{{ formatCell(row.net_weight, 'weight') }}</span>
+            </template>
+          </el-table-column>
+          <el-table-column label="Приход" prop="receipt_date" min-width="160">
+            <template #default="{ row }">
+              <el-date-picker v-if="editable" v-model="row.receipt_date" type="date"
+                              :clearable="false" format="DD.MM.YYYY" value-format="YYYY-MM-DD"
+                              placeholder="—" style="width: 100%" />
+              <span v-else>{{ formatDateShort(row.receipt_date) }}</span>
+            </template>
+          </el-table-column>
+          <el-table-column v-if="editable" label="" width="60" align="center" fixed="right">
+            <template #default="{ row }">
+              <el-tooltip content="Удалить отгрузку" placement="top">
+                <el-button :icon="Delete" circle type="danger" plain tabindex="-1"
+                          @click="removeScheduleItem(row as EditableScheduleItem)" />
+              </el-tooltip>
+            </template>
+          </el-table-column>
+        </el-table>
       </div>
     </section>
 
@@ -154,7 +180,7 @@ import { ref, computed, watch, nextTick, onMounted, onBeforeUnmount } from 'vue'
 import { ElMessage, ElMessageBox, type TableInstance } from 'element-plus';
 import { Plus, Delete } from '@element-plus/icons-vue';
 import { formatTwoDecimal, formatInteger, formatHighPrecision  } from '@/utils/numberFormat';
-import { relDateLabel } from '@/utils/dateFormat';
+import { formatDateShort } from '@/utils/dateFormat';
 
 import {
   fetchReceiptContractMeta,
@@ -172,6 +198,7 @@ const emit = defineEmits<{ (e: 'saved'): void }>();
 const WEIGHT_PRECISION = 0; // кг
 const PRICE_PRECISION = 2;
 const SUMMARY_PROPS = ['net_weight', 'amount'];
+const SCHEDULE_SUMMARY_PROPS = ['net_weight'];
 
 const formatters: Record<string, (v: unknown) => string> = {
   money: (v) => (v == null || v === '' ? '—' : formatTwoDecimal(Number(v))),
@@ -196,6 +223,16 @@ const getSummary = ({ columns }: { columns: Array<{ property?: string }> }): str
     return formatCell(total, prop === 'net_weight' ? 'weight' : 'money');
 });
 
+const getScheduleSummary = ({ columns }: { columns: Array<{ property?: string }> }): string[] =>
+  columns.map((column, index) => {
+    if (index === 0) return 'Итого';
+    const prop = column.property;
+    if (!prop || !SCHEDULE_SUMMARY_PROPS.includes(prop)) return '';
+    const values = form.value.schedule.map(r => Number(r.net_weight ?? 0));
+    if (values.some((v: number) => Number.isNaN(v))) return '';
+    return formatCell(values.reduce((acc: number, v: number) => acc + v, 0), 'weight');
+  });
+
 const formatCell = (value: unknown, type?: string): string =>
   type ? (formatters[type]?.(value) ?? String(value ?? '—')) : String(value ?? '—');
 
@@ -209,16 +246,22 @@ type EditableItem = {
   price: number | null;
 };
 
+type EditableScheduleItem = {
+  rowKey: string;
+  shipment_date: string | null;
+  net_weight: number | null;
+  receipt_date: string | null;
+};
+
 type EditableDoc = {
   id: number;
   doc_number: string;
   doc_date: string | null;
-  shipment_date: string | null;
-  receipt_date: string | null;
   supplier_id: number | null;
   manufacturer_id: number | null;
   status_id: number | null;
   doc_items: EditableItem[];
+  schedule: EditableScheduleItem[];
 };
 
 const meta = ref<frontend.IReceiptContratMeta | null>(null);
@@ -226,11 +269,13 @@ const loadedDoc = ref<frontend.IReceiptContractDoc | null>(null);
 const loading = ref(false);
 const saving = ref(false);
 const tableRef = ref<TableInstance>();
+const scheduleTableRef = ref<TableInstance>();  
 let rowSeq = 0;
 
 const form = ref<EditableDoc>({
-  id: 0, doc_number: '', doc_date: null, shipment_date: null, receipt_date: null,
-  supplier_id: null, manufacturer_id: null, status_id: null, doc_items: [],
+  id: 0, doc_number: '', doc_date: null,
+  supplier_id: null, manufacturer_id: null, status_id: null,
+  doc_items: [], schedule: [],
 });
 const snapshot = ref('');
 
@@ -272,9 +317,10 @@ const totalAmount = computed(() =>
 // ---------- dirty-состояние ----------
 // сериализуем без rowKey: он технический и в сравнении не участвует
 const serialize = (f: EditableDoc): string => JSON.stringify([
-  f.doc_number, f.doc_date, f.shipment_date, f.receipt_date,
+  f.doc_number, f.doc_date,
   f.supplier_id, f.manufacturer_id, f.status_id,
   f.doc_items.map(i => [i.material_id, i.indicator_id, i.indicator_value, i.net_weight, i.price]),
+  f.schedule.map(i => [i.shipment_date, i.net_weight, i.receipt_date]),
 ]);
 
 const isDirty = computed(() => serialize(form.value) !== snapshot.value);
@@ -285,12 +331,11 @@ const mapFromDoc = (doc: frontend.IReceiptContractDoc): void => {
     id: doc.id,
     doc_number: doc.doc_number,
     doc_date: doc.doc_date,
-    shipment_date: doc.shipment_date,
-    receipt_date: doc.receipt_date,
     supplier_id: doc.supplier_id,
     manufacturer_id: doc.manufacturer_id,
     status_id: doc.status_id,
     doc_items: doc.doc_items.map(it => ({ rowKey: `db-${rowSeq++}`, ...it })),
+    schedule: doc.schedule.map(it => ({ rowKey: `sch-${rowSeq++}`, ...it })),
   };
   snapshot.value = serialize(form.value);
 };
@@ -335,14 +380,32 @@ const addItem = (): void => {
   });
   nextTick(relayout);
 };
+const addScheduleItem = (): void => {
+  form.value.schedule.push({
+    rowKey: `sch-${++rowSeq}`, shipment_date: null, net_weight: null, receipt_date: null,
+  });
+  nextTick(relayout);
+};
 
-const removeItem = async (row: EditableItem): Promise<void> => {
+// общий confirm для двух таблиц
+const confirmRemove = async (text: string): Promise<boolean> => {
   try {
-    await ElMessageBox.confirm('Удалить строку номенклатуры?', 'Подтверждение', {
+    await ElMessageBox.confirm(text, 'Подтверждение', {
       type: 'warning', confirmButtonText: 'Удалить', cancelButtonText: 'Отмена',
     });
-  } catch { return; }
+    return true;
+  } catch { return false; }
+};
+
+const removeItem = async (row: EditableItem): Promise<void> => {
+  if (!(await confirmRemove('Удалить строку номенклатуры?'))) return;
   form.value.doc_items = form.value.doc_items.filter(r => r.rowKey !== row.rowKey);
+  nextTick(relayout);
+};
+
+const removeScheduleItem = async (row: EditableScheduleItem): Promise<void> => {
+  if (!(await confirmRemove('Удалить отгрузку?'))) return;
+  form.value.schedule = form.value.schedule.filter(r => r.rowKey !== row.rowKey);
   nextTick(relayout);
 };
 
@@ -351,8 +414,6 @@ const toPayload = (): frontend.IReceiptContractDoc => ({
   id: form.value.id,
   doc_number: form.value.doc_number,
   doc_date: form.value.doc_date ?? '',
-  shipment_date: form.value.shipment_date ?? '',
-  receipt_date: form.value.receipt_date ?? '',
   supplier_id: form.value.supplier_id ?? 0,
   manufacturer_id: form.value.manufacturer_id ?? 0,
   status_id: form.value.status_id ?? 0,
@@ -362,6 +423,11 @@ const toPayload = (): frontend.IReceiptContractDoc => ({
     indicator_value: i.indicator_value ?? 0,
     net_weight: i.net_weight ?? 0,
     price: i.price ?? 0,
+  })),
+  schedule: form.value.schedule.map(i => ({
+    shipment_date: i.shipment_date,
+    net_weight: i.net_weight ?? 0,
+    receipt_date: i.receipt_date,
   })),
 });
 
@@ -385,7 +451,10 @@ const revert = (): void => {
 };
 
 // ---------- layout таблицы (раздел 3 гайда) ----------
-const relayout = (): void => tableRef.value?.doLayout();
+const relayout = (): void => {
+  tableRef.value?.doLayout();
+  scheduleTableRef.value?.doLayout();
+};
 
 let resizeTimer: ReturnType<typeof setTimeout>;
 const onResize = (): void => { clearTimeout(resizeTimer); resizeTimer = setTimeout(relayout, 150); };
@@ -506,24 +575,6 @@ defineExpose({ reload: load });
 
 .cell-value { display: block; width: 100%; text-align: right; }
 .strong { font-weight: 600; }
-
-/* логистика: бежевые плитки с крупной датой */
-.logistics-row { display: flex; flex-wrap: wrap; gap: 16px; margin-top: 8px; }
-.date-tile {
-  flex: 1;
-  min-width: 220px;
-  max-width: 360px;
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  background: #faf7f2;               /* фирменный фон плитки */
-  border-radius: 10px;
-  padding: 12px 16px;
-}
-.date-tile :deep(.el-date-editor) { width: 100%; }
-.date-tile :deep(.el-input__inner) { font-size: 20px; font-weight: 600; }
-.tile-sub { color: var(--el-color-primary); font-size: 13px; font-weight: 500; }
-.tile-sub:empty { display: none; }
 
 .card-actions { display: flex; gap: 8px; }
 </style>

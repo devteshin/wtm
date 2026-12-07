@@ -32,19 +32,24 @@ const meta: frontend.IReceiptContratMeta = {
 const docs: frontend.IReceiptContractDoc[] = [
   {
     id: 1, doc_number: '45-К/2026', doc_date: '2026-11-20',
-    shipment_date: '2026-12-12', receipt_date: '2026-12-15',
     supplier_id: 1, manufacturer_id: 1, status_id: 3,
     doc_items: [
       { material_id: 1, indicator_id: 1, indicator_value: 13.5, net_weight: 26000, price: 14.2 },
       { material_id: 1, indicator_id: 2, indicator_value: 12.1, net_weight: 26000, price: 14.2 },
     ],
+    schedule: [
+      { shipment_date: '2026-12-10', net_weight: 12000, receipt_date: '2026-12-13' },
+      { shipment_date: '2026-12-14', net_weight: 14000, receipt_date: '2026-12-15' },
+    ],
   },
   {
     id: 2, doc_number: '47-К/2026', doc_date: '2026-11-25',
-    shipment_date: '2026-12-20', receipt_date: '2026-12-22',
     supplier_id: 2, manufacturer_id: 2, status_id: 2,
     doc_items: [
       { material_id: 2, indicator_id: 3, indicator_value: 2.0, net_weight: 18400, price: 11.8 },
+    ],
+    schedule: [
+      { shipment_date: '2026-12-20', net_weight: 18400, receipt_date: '2026-12-22' },
     ],
   },
 ];
@@ -54,15 +59,15 @@ export async function fetchReceiptContractMeta(): Promise<frontend.IReceiptContr
   return meta;
 }
 
-export async function fetchReceiptContractDocs(): Promise<frontend.IReceiptContratDocs> {
+export async function fetchReceiptContractDocs(): Promise<frontend.IReceiptContractDocs> {
   await delay();
   return { docs };
 }
 
-export async function fetchReceiptContractDoc(id: number): Promise<frontend.IReceiptContractDoc> {
+export async function fetchReceiptContractDoc(doc_id: number): Promise<frontend.IReceiptContractDoc> {
   await delay();
-  const doc = docs.find(d => d.id === id);
-  if (!doc) throw new Error(`Контракт #${id} не найден`);
+  const doc = docs.find(d => d.id === doc_id);
+  if (!doc) throw new Error(`Контракт #${doc_id} не найден`);
   return doc;
 }
 
