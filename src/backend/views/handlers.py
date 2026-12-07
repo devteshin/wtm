@@ -321,6 +321,16 @@ async def get_receipt_contract_docs(request: Request):
 
     return await jsonify(data, request)
 
+async def get_receipt_contract_doc(request: Request):
+
+    try:
+        async with request.app["db"].acquire() as conn:
+            data = await select_receipt_contract_doc(conn)
+    except Exception:
+        return await jsonify({"detail": "Внутренняя ошибка сервера"}, request, status=500)
+
+    return await jsonify(data, request)
+
 
 # POST /api/receipt/contact/save
 async def save_receipt_contract_doc(request: Request):
