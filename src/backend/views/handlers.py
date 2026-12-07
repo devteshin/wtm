@@ -296,6 +296,42 @@ async def save_receipt_doc(request: Request):
         raise HTTPBadRequest(text=json.dumps({"detail": str(e)}), content_type="application/json")
     return await jsonify(result, request)
 
+async def get_receipt_contract_meta(request: Request):
+    async with request.app["db"].acquire() as conn:
+        rows = await select_receipt_contract_meta(conn)
+    return await jsonify(rows, request)
+
+async def get_receipt_contract_docs(request: Request):
+    doc_id_raw = request.query.get("doc_id")
+
+    doc_id: int | None = None
+    if doc_id_raw is not None:
+        try:
+            doc_id = int(doc_id_raw)
+        except ValueError:
+            return await jsonify({"detail": "doc_id должен быть числом"}, request, status=400)
+        if doc_id <= 0:
+            return await jsonify({"detail": "doc_id должен быть больше нуля"}, request, status=400)
+
+    try:
+        async with request.app["db"].acquire() as conn:
+            data = await select_receipt_contract_docs(conn, doc_id)
+    except Exception:
+        return await jsonify({"detail": "Внутренняя ошибка сервера"}, request, status=500)
+
+    return await jsonify(data, request)
+
+
+# POST /api/receipt/contact/save
+async def save_receipt_contract_doc(request: Request):
+    payload = await request.json()
+    try:
+        async with request.app["db"].acquire() as conn:
+            result = await upsert_receipt_contract_doc(conn, payload)
+    except DocumentExistsError as e:
+        raise HTTPConflict(text=json.dumps({"detail": str(e)}), content_type="application/json")
+    return await jsonify(result, request)
+
 
 async def get_measurements_last(request: Request):
     async with request.app["db"].acquire() as conn:

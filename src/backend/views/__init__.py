@@ -11,7 +11,8 @@ from .handlers import (
     get_production_report_data, get_production_graph_data, get_metrics_inventory_aging, get_journal_zone_docs, get_measurements_meta, get_measurements_data,
     get_measurements_last, get_measurements_chart, get_processing_scheme_measurements, get_processing_schemes,
     post_measurement_data, put_measurement_data, put_measurement_data_value, delete_measurement_data_handler, delete_measurement_data_value_handler,
-    get_scada_test, get_receipt_meta, get_receipt_docs, save_receipt_doc)
+    get_scada_test, get_receipt_meta, get_receipt_docs, save_receipt_doc, 
+    get_receipt_contract_meta, get_receipt_contract_doc, get_receipt_contract_docs, save_receipt_contract_doc)
 
 
 def index_spa(path: str, filename: str):
@@ -85,6 +86,10 @@ def setup_handlers(app: Application):
         ("GET", "/api/receipt/meta", get_receipt_meta, "get_receipt_meta"),
         ("GET", "/api/receipt/docs", get_receipt_docs, "get_receipt_docs"),
         ("POST", "/api/receipt/save", save_receipt_doc, "save_receipt_doc"),
+        ("GET", "/api/receipt/contract/meta", get_receipt_contract_meta, "get_receipt_contract_meta"),
+        ("GET", "/api/receipt/contract/doc", get_receipt_contract_doc, "get_receipt_contract_doc"),
+        ("GET", "/api/receipt/contract/docs", get_receipt_contract_docs, "get_receipt_contract_docs"),
+        ("POST", "/api/receipt/contract/save", save_receipt_contract_doc, "save_receipt_contract_doc"),
     ]
     for method, path, func, name in [*views]:
         app.router.add_route(method, path, func, name=name)
