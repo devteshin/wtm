@@ -688,15 +688,11 @@ declare namespace frontend {
     }
 
     export interface IReceiptContratMeta {
-        material_list: IMetaOption[]; // список материалов
-        indicator_set_list: Array<IIndicatorSet> 
+        contract_nomenclature_list: IMetaOption[]; // список материалов
+        indicator_list: IIndicator[]; 
         supplier_list: IMetaOption[]; // поставщики
         manufacturer_list: IMetaOption[]; // производители
         contract_status_list: IMetaOption[]; // статусы договоров
-    }
-
-    export interface IReceiptContractDocs {
-        docs: IReceiptContratDoc[];
     }
 
     export interface IReceiptContractDoc {
@@ -711,7 +707,7 @@ declare namespace frontend {
     }
 
     export interface IReceiptContractDocItem {
-        material_id: number;
+        contract_nomenclature_id: number;
         indicator_id: number;
         indicator_value: number;
         net_weight: number;
@@ -719,10 +715,46 @@ declare namespace frontend {
     }
 
     export interface IReceiptContractScheduleItem {
-    shipment_date: string | null;  // YYYY-MM-DD
-    net_weight: number | null;     // кг
-    receipt_date: string | null;   // YYYY-MM-DD
+        shipment_date: string | null;  // YYYY-MM-DD
+        net_weight: number | null;     // кг
+        receipt_date: string | null;   // YYYY-MM-DD
     }    
+
+    // плоская строка реестра портфеля: сводные вместо doc_items/schedule
+    export interface IReceiptContractBrief {
+        id: number;
+        doc_number: string;
+        doc_date: string;
+        supplier_id: number;
+        manufacturer_id: number;
+        status_id: number;
+        items_count: number;              // Позиций = doc_items.length
+        total_amount: number;             // Σ(net_weight × price) — расчётный агрегат
+        schedule_count: number;           // Отгрузок = schedule.length
+        next_shipment_date: string | null; // ближайшая отгрузка сегодня или позже
+        next_receipt_date: string | null;  // приход этой партии
+    }
+
+    export interface IReceiptContractBriefs {
+        briefs: IReceiptContractBrief[];
+    }
+
+    // плоская строка экрана графика: контракт × партия, без doc_items
+    export interface IReceiptContractScheduleEntry {
+        contract_id: number;
+        doc_number: string;
+        supplier_id: number;
+        manufacturer_id: number;
+        status_id: number;
+        shipment_date: string | null;
+        net_weight: number | null;
+        receipt_date: string | null;
+    }
+
+    export interface IReceiptContractScheduleEntries {
+        entries: IReceiptContractScheduleEntry[];
+    }
+
 
     export interface IReceiptContractSaveResult {
         doc_id: number;

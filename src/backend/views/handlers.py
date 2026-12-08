@@ -12,7 +12,9 @@ from db import (check_user, select_task, select_tasks, change_password, select_m
                 select_measurements_meta, select_measurements_data, select_measurements_last, select_measurements_chart,
                 insert_measurement_data, update_measurement_data, delete_measurement_data_value, upsert_measurement_data_value, delete_measurement_data,
                 fetch_measurement_kind, fetch_sample_kind, select_processing_scheme_measurements, select_processing_schemes,
-                select_scada_test_data, select_receipt_meta, select_receipt_docs, upsert_receipt_doc
+                select_scada_test_data,
+                select_receipt_meta, select_receipt_docs, upsert_receipt_doc,
+                select_receipt_contract_meta, select_receipt_contract_doc, select_receipt_contract_briefs, select_receipt_contract_schedule, upsert_receipt_contract_doc
                 )
 
 from utils import jsonify
@@ -301,7 +303,7 @@ async def get_receipt_contract_meta(request: Request):
         rows = await select_receipt_contract_meta(conn)
     return await jsonify(rows, request)
 
-async def get_receipt_contract_docs(request: Request):
+async def get_receipt_contract_doc(request: Request):
     doc_id_raw = request.query.get("doc_id")
 
     doc_id: int | None = None
@@ -315,17 +317,27 @@ async def get_receipt_contract_docs(request: Request):
 
     try:
         async with request.app["db"].acquire() as conn:
-            data = await select_receipt_contract_docs(conn, doc_id)
+            data = await select_receipt_contract_doc(conn, doc_id)
     except Exception:
         return await jsonify({"detail": "Внутренняя ошибка сервера"}, request, status=500)
 
     return await jsonify(data, request)
 
-async def get_receipt_contract_doc(request: Request):
+async def get_receipt_contract_briefs(request: Request):
 
     try:
         async with request.app["db"].acquire() as conn:
-            data = await select_receipt_contract_doc(conn)
+            data = await select_receipt_contract_briefs(conn)
+    except Exception:
+        return await jsonify({"detail": "Внутренняя ошибка сервера"}, request, status=500)
+
+    return await jsonify(data, request)
+
+async def get_receipt_contract_schedule(request: Request):
+
+    try:
+        async with request.app["db"].acquire() as conn:
+            data = await select_receipt_contract_schedule(conn)
     except Exception:
         return await jsonify({"detail": "Внутренняя ошибка сервера"}, request, status=500)
 

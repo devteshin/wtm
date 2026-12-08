@@ -1138,10 +1138,17 @@ class ClientAPI {
         });
     }
 
-    async fetchReceiptContractDocs(): Promise<frontend.IReceiptContractDocs> {
+    async fetchReceiptContractBriefs(): Promise<frontend.IReceiptContractBriefs> {       // портфель
         return this.requestSafe(() =>
-            this.request<frontend.IReceiptContractDocs>(`${BASE_URL}/receipt/contract/docs`));
+            this.request<frontend.IReceiptContractBriefs>(`${BASE_URL}/receipt/contract/briefs`));
     }
+
+    async fetchReceiptContractSchedule(): Promise<frontend.IReceiptContractScheduleEntries> { // график
+        return this.requestSafe(() =>
+            this.request<frontend.IReceiptContractScheduleEntries>(`${BASE_URL}/receipt/contract/schedule`));
+    }
+
+
 
 
 }

@@ -571,6 +571,70 @@ async def upsert_receipt_doc(conn, payload: dict) -> dict:
 
     return {"doc_id": doc_id}
 
+
+async def select_receipt_contract_meta(conn: Connection):
+    q_element = "SELECT element_id as id, code as name FROM element WHERE type <> 0 ORDER BY code"
+    q_companies = "SELECT id, name FROM companies ORDER BY name"
+    q_status = "SELECT id, STATUS AS name FROM receipt_contract_status ORDER BY id"
+    q_nomenclature = "SELECT id, name FROM contract_nomenclature ORDER BY name"
+
+    async with conn.cursor() as cur:
+
+        await cur.execute(q_nomenclature)
+        contract_nomenclature_list = await cur.fetchall()
+
+        await cur.execute(q_element)
+        indicator_list = await cur.fetchall()
+
+        await cur.execute(q_companies)
+        companies_list = await cur.fetchall()
+
+        await cur.execute(q_status)
+        contract_status_list = await cur.fetchall()
+
+    return {
+        "contract_nomenclature_list": contract_nomenclature_list,
+        "indicator_list": indicator_list,
+        "supplier_list": companies_list,
+        "manufacturer_list": companies_list,
+        "contract_status_list": contract_status_list
+    }
+
+async def select_receipt_contract_doc(conn: Connection, doc_id: int):
+    if doc_id is None:
+        raise ValueError("doc_id required")
+
+    q_doc = """
+        SELECT id, doc_number, DATE_FORMAT(doc_date, '%%d.%%m.%%Y') AS doc_date, supplier_id, manufacturer_id, status_id
+        FROM receipt_contract_doc
+        WHERE id = %(doc_id)s
+    """
+
+    q_doc_items = """
+        SELECT contract_nomenclature_id, indicator_id, indicator_value, net_weight, price
+        FROM receipt_contract_items       
+        WHERE doc_id = %(doc_id)s
+    """
+    q_schedule = """
+        SELECT DATE_FORMAT(shipment_date, '%d.%m.%Y') AS shipment_date, net_weight, 
+        DATE_FORMAT(receipt_date, '%d.%m.%Y') AS receipt_date FROM receipt_contract_schedule
+        WHERE doc_id = %(doc_id)s
+    """
+
+    async with conn.cursor() as cur:
+        await cur.execute(q_doc, {"doc_id": doc_id})
+        doc = await cur.fetchone()
+        if doc:
+            await cur.execute(q_doc_items, {"doc_id": doc_id})
+            doc_items = await cur.fetchall()
+            doc["doc_items"] = doc_items
+            await cur.execute(q_schedule, {"doc_id": doc_id})
+            schedule = await cur.fetchall()
+            doc["schedule"] = schedule
+    return doc
+
+
+
 async def select_measurements_last(conn: Connection):
     q = """
     SELECT m.id AS measurement_id, m.name AS measurement

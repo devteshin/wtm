@@ -56,12 +56,12 @@
       <div class="table-wrapper">
         <el-table ref="tableRef" :data="form.doc_items" show-summary :summary-method="getSummary"
                   scrollbar-always-on empty-text="Строки не добавлены">
-            <el-table-column label="Материал" prop="material_id" min-width="180">
+            <el-table-column label="Материал" prop="contract_nomenclature_id" min-width="180">
             <template #default="{ row }">
-                <el-select v-if="editable" v-model="row.material_id" placeholder="—" filterable style="width: 100%">
-                <el-option v-for="m in meta?.material_list ?? []" :key="m.id" :label="m.name" :value="m.id" />
+                <el-select v-if="editable" v-model="row.contract_nomenclature_id" placeholder="—" filterable style="width: 100%">
+                <el-option v-for="m in meta?.contract_nomenclature_list ?? []" :key="m.id" :label="m.name" :value="m.id" />
                 </el-select>
-                <span v-else>{{ materialName(row.material_id) }}</span>
+                <span v-else>{{ materialName(row.contract_nomenclature_id) }}</span>
             </template>
             </el-table-column>
 
@@ -239,7 +239,7 @@ const formatCell = (value: unknown, type?: string): string =>
 
 type EditableItem = {
   rowKey: string;
-  material_id: number | null;
+  contract_nomenclature_id: number | null;
   indicator_id: number | null;
   indicator_value: number | null;
   net_weight: number | null;
@@ -280,9 +280,9 @@ const form = ref<EditableDoc>({
 const snapshot = ref('');
 
 // ---------- справочники ----------
-const indicatorList = computed(() =>
-  [...(meta.value?.indicator_set_list ?? [])].sort((a, b) => a.order_num - b.order_num));
-
+const indicatorList = computed<frontend.IIndicator[]>(() =>
+  meta.value?.indicator_list ?? []);
+  
 const indicatorById = (id: number | null) =>
   indicatorList.value.find(i => i.id === id) ?? null;
 
@@ -292,7 +292,7 @@ const minOf = (id: number | null): number | undefined => indicatorById(id)?.min_
 const maxOf = (id: number | null): number | undefined => indicatorById(id)?.max_value;
 const indicatorCode = (id: number | null): string => indicatorById(id)?.code ?? '—';
 const materialName = (id: number | null): string =>
-  meta.value?.material_list.find(m => m.id === id)?.name ?? '—';
+  meta.value?.contract_nomenclature_list.find(m => m.id === id)?.name ?? '—';
 
 // смена показателя: значение приводим к границам и точности нового показателя
 const onIndicatorChanged = (row: EditableItem): void => {
@@ -319,7 +319,7 @@ const totalAmount = computed(() =>
 const serialize = (f: EditableDoc): string => JSON.stringify([
   f.doc_number, f.doc_date,
   f.supplier_id, f.manufacturer_id, f.status_id,
-  f.doc_items.map(i => [i.material_id, i.indicator_id, i.indicator_value, i.net_weight, i.price]),
+  f.doc_items.map(i => [i.contract_nomenclature_id, i.indicator_id, i.indicator_value, i.net_weight, i.price]),
   f.schedule.map(i => [i.shipment_date, i.net_weight, i.receipt_date]),
 ]);
 
@@ -375,7 +375,7 @@ watch(() => props.docId, () => void load());
 const addItem = (): void => {
   form.value.doc_items.push({
     rowKey: `new-${++rowSeq}`,
-    material_id: null, indicator_id: null,
+    contract_nomenclature_id: null, indicator_id: null,
     indicator_value: null, net_weight: null, price: null,
   });
   nextTick(relayout);
@@ -418,7 +418,7 @@ const toPayload = (): frontend.IReceiptContractDoc => ({
   manufacturer_id: form.value.manufacturer_id ?? 0,
   status_id: form.value.status_id ?? 0,
   doc_items: form.value.doc_items.map(i => ({
-    material_id: i.material_id ?? 0,
+    contract_nomenclature_id: i.contract_nomenclature_id ?? 0,
     indicator_id: i.indicator_id ?? 0,
     indicator_value: i.indicator_value ?? 0,
     net_weight: i.net_weight ?? 0,
@@ -569,7 +569,7 @@ defineExpose({ reload: load });
 
 .num-input, .value-input { width: 100%; }
 
-/* значение показателя: число + единица измерения из IIndicatorSet */
+/* значение показателя: число + единица измерения из IIndicator */
 .value-cell { display: flex; align-items: center; gap: 6px; min-width: 0; }
 .value-unit { color: var(--el-text-color-secondary); font-size: 12px; white-space: nowrap; }
 

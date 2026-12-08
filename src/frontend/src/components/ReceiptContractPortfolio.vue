@@ -1,10 +1,10 @@
+<!-- src/components/ReceiptContractPortfolio.vue -->
 <template>
   <div class="portfolio" v-loading="loading">
-    <!-- KPI: белая карточка, три колонки с вертикальными разделителями -->
     <div class="kpis">
       <div class="kpi">
         <span class="kpi-label">Контрактов</span>
-        <span class="kpi-value">{{ formatCell(docs.length, 'count') }}</span>
+        <span class="kpi-value">{{ formatCell(briefs.length, 'count') }}</span>
       </div>
       <div class="kpi">
         <span class="kpi-label">Сумма портфеля</span>
@@ -17,26 +17,24 @@
     </div>
 
     <div class="portfolio-body">
-      <!-- реестр: строки-кнопки, выделение темой -->
       <section class="registry card">
         <div class="registry-head">
           <span class="card-title">Реестр контрактов</span>
-          <span v-if="docs.length" class="count-pill">{{ countLabel }}</span>
+          <span v-if="briefs.length" class="count-pill">{{ countLabel }}</span>
         </div>
-        <div v-if="docs.length" class="registry-list">
-          <button v-for="doc in docs" :key="doc.id" type="button" class="registry-row"
-                  :class="{ selected: doc.id === selectedId }" @click="selectedId = doc.id">
+        <div v-if="briefs.length" class="registry-list">
+          <button v-for="b in briefs" :key="b.id" type="button" class="registry-row"
+                  :class="{ selected: b.id === selectedId }" @click="selectedId = b.id">
             <span class="row-main">
-              <span class="row-number">{{ doc.doc_number }}</span>
-              <span class="row-parties">{{ partiesLabel(doc) }}</span>
+              <span class="row-number">{{ b.doc_number }}</span>
+              <span class="row-parties">{{ partiesLabel(b) }}</span>
             </span>
-            <span class="row-amount">{{ formatCell(contractAmount(doc), 'money') }} ₽</span>
+            <span class="row-amount">{{ formatCell(b.total_amount, 'money') }} ₽</span>
           </button>
         </div>
         <div v-else class="empty-text">Контракты не найдены</div>
       </section>
 
-      <!-- детали выбранного -->
       <aside class="details card">
         <template v-if="selected">
           <div class="details-caption">Выбранный контракт</div>
@@ -49,25 +47,24 @@
             </div>
             <div class="detail-row">
               <span class="field-label">Сумма</span>
-              <span class="detail-value">{{ formatCell(contractAmount(selected), 'money') }} ₽</span>
+              <span class="detail-value">{{ formatCell(selected.total_amount, 'money') }} ₽</span>
             </div>
             <div class="detail-row">
               <span class="field-label">Позиций</span>
-              <span class="detail-value">{{ formatCell(selected.doc_items.length, 'count') }}</span>
+              <span class="detail-value">{{ formatCell(selected.items_count, 'count') }}</span>
             </div>
             <div class="detail-row">
               <span class="field-label">Отгрузок</span>
-              <span class="detail-value">{{ formatCell(selected.schedule.length, 'count') }}</span>
+              <span class="detail-value">{{ formatCell(selected.schedule_count, 'count') }}</span>
             </div>
             <div class="detail-row">
               <span class="field-label">Ближайшая отгрузка</span>
-              <span class="detail-value">{{ formatDateShort(nextShipment(selected)?.shipment_date ?? null) }}</span>
-            </div>
+              <span class="detail-value">{{ formatDateShort(selected.next_shipment_date) }}</span>
+ </div>
             <div class="detail-row">
               <span class="field-label">Приход (партии)</span>
-              <span class="detail-value">{{ formatDateShort(nextShipment(selected)?.receipt_date ?? null) }}</span>
+              <span class="detail-value">{{ formatDateShort(selected.next_receipt_date) }}</span>
             </div>
-
           </div>
           <el-button type="primary" class="open-btn" @click="emit('open', selected.id)">
             Открыть паспорт
@@ -83,15 +80,14 @@
 import { ref, computed, watch, onMounted } from 'vue';
 import { ElMessage } from 'element-plus';
 import { formatTwoDecimal, formatInteger } from '@/utils/numberFormat';
+import { formatDateShort } from '@/utils/dateFormat';
 import {
   fetchReceiptContractMeta,
-  fetchReceiptContractDocs,
+  fetchReceiptContractBriefs,
 } from '@/apiReceiptContract';
-import { parseIsoDate, startOfToday, formatDateShort } from '@/utils/dateFormat';
 
 const emit = defineEmits<{ (e: 'open', docId: number): void }>();
 
-// реестр форматтеров — те же функции, что в паспорте; локальных Intl нет
 const formatters: Record<string, (v: unknown) => string> = {
   money: (v) => (v == null || v === '' ? '—' : formatTwoDecimal(Number(v))),
   count: (v) => (v == null || v === '' ? '—' : formatInteger(Number(v))),
@@ -100,50 +96,36 @@ const formatCell = (value: unknown, type: string): string =>
   formatters[type]?.(value) ?? String(value ?? '—');
 
 const meta = ref<frontend.IReceiptContratMeta | null>(null);
-const rawDocs = ref<frontend.IReceiptContractDocs | null>(null);
-const docs = computed<frontend.IReceiptContractDoc[]>(() =>
-  rawDocs.value?.docs ?? []);
-
+const rawBriefs = ref<frontend.IReceiptContractBriefs | null>(null);
 const loading = ref(false);
 const selectedId = ref(0);
 
-// ---------- расчётные значения: стоимость строк в модели не хранится ----------
-const contractAmount = (doc: frontend.IReceiptContractDoc): number =>
-  doc.doc_items.reduce((s, i) => s + (i.net_weight ?? 0) * (i.price ?? 0), 0);
+const briefs = computed<frontend.IReceiptContractBrief[]>(() => rawBriefs.value?.briefs ?? []);
 
-const totalAmount = computed(() => docs.value.reduce((s, d) => s + contractAmount(d), 0));
-// в KPI суммы от миллиона — в млн ₽, как в демо
+// сумма портфеля — из сводных бэкенда; паспорт считает сам по строкам
+const totalAmount = computed(() =>
+  briefs.value.reduce((s, b) => s + b.total_amount, 0));
 const portfolioAmountLabel = computed(() =>
   totalAmount.value >= 1_000_000
     ? `${formatTwoDecimal(totalAmount.value / 1_000_000)} млн ₽`
     : `${formatTwoDecimal(totalAmount.value)} ₽`);
 
-// «К отгрузке» — контракты с отгрузкой сегодня или позже
-const isShipmentUpcoming = (doc: frontend.IReceiptContractDoc): boolean =>
-  doc.schedule.some(i =>
-    i.shipment_date && parseIsoDate(i.shipment_date).getTime() >= startOfToday().getTime());
-const shipmentCount = computed(() => docs.value.filter(isShipmentUpcoming).length);
+// «К отгрузке» — по сводной: есть ближайшая отгрузка (серверное «сегодня»)
+const shipmentCount = computed(() =>
+  briefs.value.filter(b => b.next_shipment_date !== null).length);
 
-// первая партия с отгрузкой сегодня или позже; прошедшие — не «ближайшие»
-const nextShipment = (doc: frontend.IReceiptContractDoc): frontend.IReceiptContractScheduleItem | null =>
-  doc.schedule
-    .filter(i => i.shipment_date && parseIsoDate(i.shipment_date).getTime() >= startOfToday().getTime())
-    .sort((a, b) => (a.shipment_date ?? '').localeCompare(b.shipment_date ?? ''))[0] ?? null;
-
-
-
-// ---------- справочники: join имён на фронте ----------
-const partyNames = (doc: frontend.IReceiptContractDoc): string => {
-  const supplier = meta.value?.supplier_list.find(s => s.id === doc.supplier_id)?.name ?? '—';
-  const manufacturer = meta.value?.manufacturer_list.find(m => m.id === doc.manufacturer_id)?.name ?? '—';
+const partyNames = (b: frontend.IReceiptContractBrief): string => {
+  const supplier = meta.value?.supplier_list.find(s => s.id === b.supplier_id)?.name ?? '—';
+  const manufacturer = meta.value?.manufacturer_list.find(m => m.id === b.manufacturer_id)?.name ?? '—';
   return `${supplier} · ${manufacturer}`;
 };
-const statusName = (id: number | null): string =>
-  meta.value?.contract_status_list.find(s => s.id === id)?.name ?? '—';
 const partiesLabel = partyNames;
 
+const statusName = (id: number | null): string =>
+  meta.value?.contract_status_list.find(s => s.id === id)?.name ?? '—';
+
 const countLabel = computed(() => {
-  const n = docs.value.length;
+  const n = briefs.value.length;
   const mod10 = n % 10, mod100 = n % 100;
   const word = mod10 === 1 && mod100 !== 11 ? 'контракт'
     : mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14) ? 'контракта'
@@ -151,25 +133,17 @@ const countLabel = computed(() => {
   return `${n} ${word}`;
 });
 
-const formatDate = (iso: string | null): string => {
-  if (!iso) return '—';
-  const [y, m, d] = iso.split('-');
-  return `${d}.${m}.${y}`;
-};
-
-// выбранный: по умолчанию первый; пропадает из списка — сброс на первый
-const selected = computed(() => docs.value.find(d => d.id === selectedId.value) ?? null);
-watch(docs, (list) => {
-  if (!list.some(d => d.id === selectedId.value)) selectedId.value = list[0]?.id ?? 0;
+const selected = computed(() => briefs.value.find(b => b.id === selectedId.value) ?? null);
+watch(briefs, (list) => {
+  if (!list.some(b => b.id === selectedId.value)) selectedId.value = list[0]?.id ?? 0;
 }, { immediate: true });
 
-// ---------- загрузка ----------
 const load = async (): Promise<void> => {
   loading.value = true;
   try {
-    const [raw, m] = await Promise.all([fetchReceiptContractDocs(), fetchReceiptContractMeta()]);
-    rawDocs.value = raw;
-    meta.value = m;
+    [rawBriefs.value, meta.value] = await Promise.all([
+      fetchReceiptContractBriefs(), fetchReceiptContractMeta(),
+    ]);
   } catch (e) {
     console.error('Ошибка загрузки портфеля:', e);
     ElMessage.error('Не удалось загрузить портфель контрактов');

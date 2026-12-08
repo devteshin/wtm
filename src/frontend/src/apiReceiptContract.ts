@@ -3,15 +3,15 @@
 const delay = (ms = 250): Promise<void> => new Promise(r => setTimeout(r, ms));
 
 const meta: frontend.IReceiptContratMeta = {
-  material_list: [
+  contract_nomenclature_list: [
     { id: 1, name: 'Пшеница продовольственная' },
     { id: 2, name: 'Ячмень фуражный' },
     { id: 3, name: 'Рожь продовольственная' },
   ],
-  indicator_set_list: [
-    { id: 1, code: 'Влажность', measurement_unit: '%', min_value: 0, max_value: 30, value_precision: 2, order_num: 1 },
-    { id: 2, code: 'Белок', measurement_unit: '%', min_value: 0, max_value: 30, value_precision: 2, order_num: 2 },
-    { id: 3, code: 'Сорность', measurement_unit: '%', min_value: 0, max_value: 10, value_precision: 2, order_num: 3 },
+  indicator_list: [
+    { id: 1, code: 'Влажность', measurement_unit: '%', min_value: 0, max_value: 30, value_precision: 2 },
+    { id: 2, code: 'Белок', measurement_unit: '%', min_value: 0, max_value: 30, value_precision: 2 },
+    { id: 3, code: 'Сорность', measurement_unit: '%', min_value: 0, max_value: 10, value_precision: 2 },
   ],
   supplier_list: [
     { id: 1, name: 'ООО «Волжский Агрокомплекс»' },
@@ -34,8 +34,8 @@ const docs: frontend.IReceiptContractDoc[] = [
     id: 1, doc_number: '45-К/2026', doc_date: '2026-11-20',
     supplier_id: 1, manufacturer_id: 1, status_id: 3,
     doc_items: [
-      { material_id: 1, indicator_id: 1, indicator_value: 13.5, net_weight: 26000, price: 14.2 },
-      { material_id: 1, indicator_id: 2, indicator_value: 12.1, net_weight: 26000, price: 14.2 },
+      { contract_nomenclature_id: 1, indicator_id: 1, indicator_value: 13.5, net_weight: 26000, price: 14.2 },
+      { contract_nomenclature_id: 1, indicator_id: 2, indicator_value: 12.1, net_weight: 26000, price: 14.2 },
     ],
     schedule: [
       { shipment_date: '2026-12-10', net_weight: 12000, receipt_date: '2026-12-13' },
@@ -46,7 +46,7 @@ const docs: frontend.IReceiptContractDoc[] = [
     id: 2, doc_number: '47-К/2026', doc_date: '2026-11-25',
     supplier_id: 2, manufacturer_id: 2, status_id: 2,
     doc_items: [
-      { material_id: 2, indicator_id: 3, indicator_value: 2.0, net_weight: 18400, price: 11.8 },
+      { contract_nomenclature_id: 2, indicator_id: 3, indicator_value: 2.0, net_weight: 18400, price: 11.8 },
     ],
     schedule: [
       { shipment_date: '2026-12-20', net_weight: 18400, receipt_date: '2026-12-22' },
@@ -54,14 +54,56 @@ const docs: frontend.IReceiptContractDoc[] = [
   },
 ];
 
+// на реальном API то же сделает бэкенд: сводные вместо doc_items/schedule
+
+const todayIso = (): string => {
+  const n = new Date();
+  return `${n.getFullYear()}-${String(n.getMonth() + 1).padStart(2, '0')}-${String(n.getDate()).padStart(2, '0')}`;
+};
+
+const briefOf = (doc: frontend.IReceiptContractDoc): frontend.IReceiptContractBrief => {
+  const upcoming = doc.schedule
+    .filter(i => i.shipment_date !== null && i.shipment_date >= todayIso())
+    .sort((a, b) => (a.shipment_date ?? '').localeCompare(b.shipment_date ?? ''));
+  return {
+    id: doc.id,
+    doc_number: doc.doc_number,
+    doc_date: doc.doc_date,
+    supplier_id: doc.supplier_id,
+    manufacturer_id: doc.manufacturer_id,
+    status_id: doc.status_id,
+    items_count: doc.doc_items.length,
+    total_amount: doc.doc_items.reduce((s, i) => s + i.net_weight * i.price, 0),
+    schedule_count: doc.schedule.length,
+    next_shipment_date: upcoming[0]?.shipment_date ?? null,
+    next_receipt_date: upcoming[0]?.receipt_date ?? null,
+  };
+};
+
+export async function fetchReceiptContractBriefs(): Promise<frontend.IReceiptContractBriefs> {
+  await delay();
+  return { briefs: docs.map(briefOf) };
+}
+
+export async function fetchReceiptContractSchedule(): Promise<frontend.IReceiptContractScheduleEntries> {
+  await delay();
+  return {
+    entries: docs.flatMap(doc => doc.schedule.map(item => ({
+      contract_id: doc.id,
+      doc_number: doc.doc_number,
+      supplier_id: doc.supplier_id,
+      manufacturer_id: doc.manufacturer_id,
+      status_id: doc.status_id,
+      shipment_date: item.shipment_date,
+      net_weight: item.net_weight,
+      receipt_date: item.receipt_date,
+    }))),
+  };
+}
+
 export async function fetchReceiptContractMeta(): Promise<frontend.IReceiptContratMeta> {
   await delay();
   return meta;
-}
-
-export async function fetchReceiptContractDocs(): Promise<frontend.IReceiptContractDocs> {
-  await delay();
-  return { docs };
 }
 
 export async function fetchReceiptContractDoc(doc_id: number): Promise<frontend.IReceiptContractDoc> {
