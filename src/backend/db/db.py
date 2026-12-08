@@ -633,7 +633,7 @@ async def select_receipt_contract_doc(conn: Connection, doc_id: int):
             doc["schedule"] = schedule
     return doc
 
-async def select_receipt_contract_brief(conn: Connection):
+async def select_receipt_contract_briefs(conn: Connection):
     q_brief = """
         SELECT id, doc_number, DATE_FORMAT(doc_date, '%d.%m.%Y') AS doc_date, supplier_id, manufacturer_id, status_id
         	, IFNULL(i.items_count, 0), IFNULL(i.total_amount, 0), IFNULL(s_count.items_count, 0) AS schedule_count
