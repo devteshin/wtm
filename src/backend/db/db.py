@@ -633,6 +633,115 @@ async def select_receipt_contract_doc(conn: Connection, doc_id: int):
             doc["schedule"] = schedule
     return doc
 
+async def select_receipt_contract_brief(conn: Connection):
+    q_brief = """
+        SELECT id, doc_number, DATE_FORMAT(doc_date, '%d.%m.%Y') AS doc_date, supplier_id, manufacturer_id, status_id
+        	, IFNULL(i.items_count, 0), IFNULL(i.total_amount, 0), IFNULL(s_count.items_count, 0) AS schedule_count
+            , DATE_FORMAT(s_date.shipment_date, '%d.%m.%Y') AS next_shipment_date
+            , DATE_FORMAT(s_date.receipt_date, '%d.%m.%Y') AS next_receipt_date 
+        FROM receipt_contract_doc AS doc
+        LEFT JOIN (
+            SELECT doc_id, COUNT(doc_id) AS items_count, SUM(ROUND(net_weight * price, 2)) AS total_amount
+            FROM receipt_contract_items       
+            GROUP BY doc_id
+        ) i ON i.doc_id = doc.id
+        LEFT JOIN(
+            SELECT doc_id, COUNT(doc_id) AS items_count, SUM(ROUND(net_weight * price, 2)) AS total_amount
+            FROM receipt_contract_items       
+            GROUP BY doc_id
+        )s_count ON s_count.doc_id = doc.id
+        LEFT JOIN (
+            SELECT doc_id, MIN(shipment_date) AS shipment_date, MIN(receipt_date) AS receipt_date FROM receipt_contract_schedule
+            WHERE shipment_date >= DATE(NOW())
+            GROUP BY doc_id
+        )s_date ON s_date.doc_id = doc.id
+    """
+    async with conn.cursor() as cur:
+        await cur.execute(q_brief)
+        briefs = await cur.fetchall()
+    return { "briefs": briefs}
+
+async def select_receipt_contract_schedule(conn: Connection):
+    q_schedule = """
+        SELECT doc.id AS contract_id, doc_number, supplier_id, manufacturer_id, status_id
+            , DATE_FORMAT(s.shipment_date, '%d.%m.%Y') AS shipment_date
+            , s.net_weight
+            , DATE_FORMAT(s.receipt_date, '%d.%m.%Y') AS receipt_date 
+        FROM receipt_contract_doc AS doc
+        LEFT JOIN receipt_contract_schedule AS s ON s.doc_id = doc.id
+    """
+    async with conn.cursor() as cur:
+        await cur.execute(q_schedule)
+        schedule = await cur.fetchall()
+    return { "entries": schedule}
+
+async def upsert_receipt_contract_doc(conn, payload: dict) -> dict:
+    doc_id = payload.get("doc_id") or 0
+
+    doc_number_exists = await check_doc_number_receipt_contract(conn, doc_id, payload["doc_number"])
+    if doc_number_exists:
+        raise DocumentExistsError(
+            f"Контракт '{payload['doc_number']}' уже существует."
+        )
+
+    async with conn.cursor() as cur:
+        try:
+            await conn.begin()
+            if not doc_id: # new record
+                await cur.execute(
+                    """
+                    INSERT INTO receipt_contract_doc
+                        (doc_number, doc_date, supplier_id, manufacturer_id, status_id)
+                    VALUES (%s, %s, %s, %s, %s)
+                    """,
+                    (payload["doc_number"], payload["doc_date"], payload["supplier_id"],
+                    payload["manufacturer_id"], payload["status_id"]),
+                )
+                await cur.execute("SELECT LAST_INSERT_ID() AS id")
+                doc_id = await cur.fetchone()
+            else:
+                await cur.execute(
+                    """
+                    UPDATE receipt_contract_doc
+                    SET 
+                    doc_number = %s,
+                    doc_date = %s,
+                    supplier_id = %s,
+                    manufacturer_id = %s,
+                    status_id = %s,
+                    WHERE id = %s
+                    """,
+                    (payload["doc_number"], payload["doc_date"], payload["supplier_id"],
+                    payload["manufacturer_id"], payload["status_id"], doc_id),
+                )
+
+            doc_items = payload["doc_items"]
+            schedule = payload["schedule"]
+            await cur.execute("delete from receipt_contract_items where doc_id =  %(doc_id)s", {"doc_id": doc_id})
+            await cur.execute("delete from receipt_contract_schedule where doc_id =  %(doc_id)s", {"doc_id": doc_id})
+            await cur.execute(
+                """
+                INSERT INTO receipt_contract_items
+                    (contract_nomenclature_id, doc_id, indicator_id, indicator_value, net_weight, price)
+                VALUES (%s, %s, %s, %s, %s, %s)
+                """,
+                (doc_items["contract_nomenclature_id"], doc_id, doc_items["indicator_id"],
+                doc_items["indicator_value"], doc_items["net_weight"], doc_items["price"]),
+            )
+            await cur.execute(
+                """
+                INSERT INTO receipt_contract_schedule
+                    (doc_id, shipment_date, net_weight, receipt_date)
+                VALUES (%s, %s, %s, %s)
+                """,
+                (doc_id, schedule["shipment_date"], schedule["net_weight"], schedule["receipt_date"]),
+            )
+            await conn.commit()
+        except Exception:
+            await conn.rollback()
+            raise
+
+    return {"doc_id": doc_id}
 
 
 async def select_measurements_last(conn: Connection):
@@ -1712,6 +1821,16 @@ async def check_operation_name(conn: Connection, operation_id: int, operation_na
 
 async def check_doc_number_arrival(conn: Connection, doc_id: int, doc_number: str):
     q = """ SELECT EXISTS (SELECT TRUE FROM arrival_doc WHERE doc_number = %(doc_number)s AND id <> %(doc_id)s) AS doc_number_exists """
+    doc_number_exists = False
+    async with conn.cursor() as cur:
+        await cur.execute(q, {"doc_id": doc_id, "doc_number": doc_number})
+        result = await cur.fetchone()
+        if result.get("doc_number_exists", 0) == 1:
+            doc_number_exists = True
+    return doc_number_exists
+
+async def check_doc_number_receipt_contract(conn: Connection, doc_id: int, doc_number: str):
+    q = """ SELECT EXISTS (SELECT TRUE FROM receipt_contract_doc WHERE doc_number = %(doc_number)s AND id <> %(doc_id)s) AS doc_number_exists """
     doc_number_exists = False
     async with conn.cursor() as cur:
         await cur.execute(q, {"doc_id": doc_id, "doc_number": doc_number})
