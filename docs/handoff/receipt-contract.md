@@ -24,6 +24,8 @@ IReceiptContractDocItem { contract_nomenclature_id, indicator_id, indicator_valu
 IReceiptContractScheduleItem { shipment_date: string|null, net_weight: number|null, receipt_date: string|null }  // YYYY-MM-DD, кг
 Инварианты: количество — всегда net_weight в кг; стоимость строки и суммы — расчётные, нигде не хранятся и не отправляются. Пустая ячейка → null в модели, 0 — только в payload. Поля shipment_date/receipt_date уровня документа убраны полностью (не оставлять для совместимости — фронт их игнорирует).
 Номенклатура ≠ материалы: contract_nomenclature_list — отдельный справочник под контракты приёмки; общий справочник материалов (3000+ позиций) в контрактной модели не используется. Не переименовывать обратно и не подмешивать материалы.
+IReceiptContractSaveResult {doc_id: number }
+
 
 Примечание по типам бэкенда: в IReceiptContractDocItem поля не-nullable (number), тогда как в форме редактирования пустая ячейка — null. Локальный EditableItem в паспорте остаётся nullable, в payload — ?? 0. Следствие: «0 = не заполнено» станет фактом ответа бэкенда (см. §6).
 Новые типы для списочных ответов:
@@ -69,13 +71,13 @@ ts
 fetchReceiptContractMeta(): Promise<frontend.IReceiptContratMeta>
 fetchReceiptContractBriefs(): Promise<frontend.IReceiptContractBriefs>  // для портфеля
 fetchReceiptContractSchedule(): Promise<frontend.IReceiptContractScheduleEntries>  // для графика
-fetchReceiptContractDoc(id: number): Promise<frontend.IReceiptContractDoc>  // для паспорта
-saveReceiptContractDoc(doc: frontend.IReceiptContractDoc): Promise<frontend.IReceiptContractDoc>
+fetchReceiptContractDoc({doc_id: number}): Promise<frontend.IReceiptContractDoc>  // для паспорта
+saveReceiptContractDoc(doc: frontend.IReceiptContractDoc): Promise<frontend.IReceiptContractSaveResult>
 
 Поведение мока, которое бэкенд должен повторить:
 
 fetchReceiptContractDoc на несуществующий id кидает ошибку — компоненты ловят try/catch и показывают ElMessage.error.
-saveReceiptContractDoc возвращает сохранённый документ — паспорт перезаписывает loadedDoc и снимает dirty. Возврат обязателен.
+saveReceiptContractDoc возвращает {doc_id: number} id сохранённого документа. Возврат обязателен.
 Новый контракт (id: 0) получает id при сохранении, и он возвращается в ответе (в моке — заплатка Math.max(...)+1).
 Компоненты грузят мета и список параллельно (Promise.all) — один запрос мета обязателен.
 
@@ -84,7 +86,7 @@ GET /receipt-contracts/meta → IReceiptContratMeta
 GET /receipt-contracts/briefs → { briefs: IReceiptContractBrief[] }
 GET /receipt-contracts/schedule → { entries: IReceiptContractScheduleEntry[] } (плоский список без сортировки)
 GET /receipt-contracts/:id → IReceiptContractDoc
-PUT/POST /receipt-contracts → сохранённый документ
+PUT /receipt-contracts/:id / POST /receipt-contracts → { doc_id: number }
 
 5. Решения, которые нельзя сломать при переходе на HTTP
 Формат — через реестр: formatters = { money, weight, value, count } на функциях из @/utils/numberFormat, единственная точка formatCell(value, type). Локальные Intl запрещены. Разделители — только в read-only значениях, итогах, KPI.
@@ -106,7 +108,7 @@ Payload отправляет null → 0. Мок съедает молча, но 
 
 7. Открытые пункты
 Полная валидация перед сохранением (пустая строка, нулевой вес, отсутствие дат, расхождение веса партий с весом номенклатуры) — на этапе 3 по правилам бэкенда.
-Паспорт после сохранения нового контракта: полученный id не возвращается в cardDocId — форма остаётся на id: 0. Решить: обновлять form.id из ответа или возвращать на портфель.
+Паспорт после сохранения нового контракта» — закрыт: form.id обновляется из ответа, контейнер обновляет cardDocId через @saved. Оставить пометку: если бэкенд начнёт нормализовать данные при сохранении (приводить числа, обрезать строки), добавить после save refetch по doc_id — сейчас его нет сознательно.
 Статусы: подсветка «горячих» строк графика сейчас по дате; статусы — только пилюли. Сверить с бэкендом, не появится ли отдельный признак «к отгрузке».
 Роутинг: табы внутри контейнера без vue-router. Если паспорт станет маршрутом (/contracts/:id) — контейнер распадается на страницы, сигнатуры позволяют.
 Даты с временем: сортировка графика — localeCompare по ISO-строке; при появлении времени уточнить.

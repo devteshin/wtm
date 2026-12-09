@@ -3,7 +3,6 @@
 import json
 
 from aiomysql import Connection, IntegrityError
-from functools import reduce
 
 class DocumentExistsError(Exception):
     pass
@@ -20,6 +19,8 @@ class ItemsConsumptionError(Exception):
 
 MATERIAL_KIND_MATERIAL = 0
 MATERIAL_KIND_PROBE = 1
+
+DUP_ENTRY = 1062
 
 async def select_materials_data(
     conn: Connection, 
@@ -605,7 +606,7 @@ async def select_receipt_contract_doc(conn: Connection, doc_id: int):
         raise ValueError("doc_id required")
 
     q_doc = """
-        SELECT id, doc_number, DATE_FORMAT(doc_date, '%%d.%%m.%%Y') AS doc_date, supplier_id, manufacturer_id, status_id
+        SELECT id, doc_number, doc_date, supplier_id, manufacturer_id, status_id
         FROM receipt_contract_doc
         WHERE id = %(doc_id)s
     """
@@ -616,8 +617,7 @@ async def select_receipt_contract_doc(conn: Connection, doc_id: int):
         WHERE doc_id = %(doc_id)s
     """
     q_schedule = """
-        SELECT DATE_FORMAT(shipment_date, '%d.%m.%Y') AS shipment_date, net_weight, 
-        DATE_FORMAT(receipt_date, '%d.%m.%Y') AS receipt_date FROM receipt_contract_schedule
+        SELECT AS shipment_date, net_weight, receipt_date FROM receipt_contract_schedule
         WHERE doc_id = %(doc_id)s
     """
 
@@ -635,10 +635,10 @@ async def select_receipt_contract_doc(conn: Connection, doc_id: int):
 
 async def select_receipt_contract_briefs(conn: Connection):
     q_brief = """
-        SELECT id, doc_number, DATE_FORMAT(doc_date, '%%d.%%m.%%Y') AS doc_date, supplier_id, manufacturer_id, status_id
+        SELECT id, doc_number, doc_date, supplier_id, manufacturer_id, status_id
         	, IFNULL(i.items_count, 0) AS items_count, IFNULL(i.total_amount, 0) AS total_amount, IFNULL(s_count.schedule_count, 0) AS schedule_count
-            , DATE_FORMAT(s_date.shipment_date, '%%d.%%m.%%Y') AS next_shipment_date
-            , DATE_FORMAT(s_date.receipt_date, '%%d.%%m.%%Y') AS next_receipt_date 
+            , s_date.shipment_date AS next_shipment_date
+            , s_date.receipt_date AS next_receipt_date 
         FROM receipt_contract_doc AS doc
         LEFT JOIN (
             SELECT doc_id, COUNT(doc_id) AS items_count, SUM(ROUND(net_weight * price, 2)) AS total_amount
@@ -651,10 +651,16 @@ async def select_receipt_contract_briefs(conn: Connection):
             GROUP BY doc_id
         ) s_count ON s_count.doc_id = doc.id
         LEFT JOIN (
-            SELECT doc_id, MIN(shipment_date) AS shipment_date, MIN(receipt_date) AS receipt_date FROM receipt_contract_schedule
-            WHERE shipment_date >= DATE(NOW())
+            SELECT min_shipment.doc_id, min_shipment.shipment_date AS shipment_date, MIN(s.receipt_date) AS receipt_date  FROM
+            (
+                SELECT doc_id, MIN(shipment_date) AS shipment_date FROM receipt_contract_schedule
+                WHERE shipment_date >= DATE(NOW())
+                GROUP BY doc_id
+            ) min_shipment
+            LEFT JOIN receipt_contract_schedule AS s ON s.doc_id = min_shipment.doc_id
+            WHERE s.receipt_date >= DATE(NOW())
             GROUP BY doc_id
-        )s_date ON s_date.doc_id = doc.id
+            )s_date ON s_date.doc_id = doc.id
         ORDER BY doc.doc_date DESC
     """
     async with conn.cursor() as cur:
@@ -665,9 +671,7 @@ async def select_receipt_contract_briefs(conn: Connection):
 async def select_receipt_contract_schedule(conn: Connection):
     q_schedule = """
         SELECT doc.id AS contract_id, doc_number, supplier_id, manufacturer_id, status_id
-            , DATE_FORMAT(s.shipment_date, '%%d.%%m.%%Y') AS shipment_date
-            , s.net_weight
-            , DATE_FORMAT(s.receipt_date, '%%d.%%m.%%Y') AS receipt_date 
+            , s.shipment_date, s.net_weight, s.receipt_date 
         FROM receipt_contract_doc AS doc
         LEFT JOIN receipt_contract_schedule AS s ON s.doc_id = doc.id
     """
@@ -679,10 +683,10 @@ async def select_receipt_contract_schedule(conn: Connection):
 async def upsert_receipt_contract_doc(conn, payload: dict) -> dict:
     doc_id = payload.get("id") or 0
 
-    doc_number_exists = await check_doc_number_receipt_contract(conn, doc_id, payload["doc_number"])
+    doc_number_exists = await check_doc_number_receipt_contract(conn, doc_id, payload["doc_number"], payload["doc_date"], payload["supplier_id"])
     if doc_number_exists:
         raise DocumentExistsError(
-            f"Контракт '{payload['doc_number']}' уже существует."
+            f"Контракт с такими реквизитами уже существует."
         )
 
     async with conn.cursor() as cur:
@@ -698,9 +702,17 @@ async def upsert_receipt_contract_doc(conn, payload: dict) -> dict:
                     (payload["doc_number"], payload["doc_date"], payload["supplier_id"],
                     payload["manufacturer_id"], payload["status_id"]),
                 )
-                await cur.execute("SELECT LAST_INSERT_ID() AS id")
                 doc_id = cur.lastrowid
             else:
+               # блокируем строку: защита от 404 и от параллельного апдейта того же дока
+                await cur.execute(
+                    "SELECT id FROM receipt_contract_doc WHERE id = %s FOR UPDATE",
+                    (doc_id,),
+                )
+                if not await cur.fetchone():
+                    await conn.rollback()
+                    raise LookupError(f"Контракт id={doc_id} не найден")
+
                 await cur.execute(
                     """
                     UPDATE receipt_contract_doc
@@ -738,9 +750,16 @@ async def upsert_receipt_contract_doc(conn, payload: dict) -> dict:
             await cur.executemany(q_insert_schedule, values)
 
             await conn.commit()
+
+        except IntegrityError as e:
+            await conn.rollback()
+            if e.args[0] == DUP_ENTRY:
+                raise DocumentExistsError(f"Контракт '{payload['doc_number']}' уже существует.")
+            raise
         except Exception:
             await conn.rollback()
             raise
+
 
     return {"doc_id": doc_id}
 
@@ -1830,11 +1849,14 @@ async def check_doc_number_arrival(conn: Connection, doc_id: int, doc_number: st
             doc_number_exists = True
     return doc_number_exists
 
-async def check_doc_number_receipt_contract(conn: Connection, doc_id: int, doc_number: str):
-    q = """ SELECT EXISTS (SELECT TRUE FROM receipt_contract_doc WHERE doc_number = %(doc_number)s AND id <> %(doc_id)s) AS doc_number_exists """
+async def check_doc_number_receipt_contract(conn: Connection, doc_id: int, doc_number: str, doc_date: str, supplier_id):
+    q = """ SELECT EXISTS (SELECT TRUE FROM receipt_contract_doc 
+    WHERE doc_number = %(doc_number)s AND doc_date = %(doc_date)s AND supplier_id = %(supplier_id)s
+    AND id <> %(doc_id)s) AS doc_number_exists 
+    """
     doc_number_exists = False
     async with conn.cursor() as cur:
-        await cur.execute(q, {"doc_id": doc_id, "doc_number": doc_number})
+        await cur.execute(q, {"doc_id": doc_id, "doc_number": doc_number, "doc_date": doc_date, "supplier_id": supplier_id})
         result = await cur.fetchone()
         if result.get("doc_number_exists", 0) == 1:
             doc_number_exists = True

@@ -11,7 +11,7 @@
     <!-- v-if, а не v-show: экраны пересоздаются, портфель и график
          после возврата видят свежий список (в т.ч. новые контракты) -->
     <ReceiptContractPortfolio v-if="view === 'portfolio'" @open="openPassport" />
-    <ReceiptContractCard v-else-if="view === 'card'" :doc-id="cardDocId" />
+    <ReceiptContractCard v-else-if="view === 'card'" :doc-id="cardDocId"  @saved="onSaved" />
     <ReceiptContractSchedule v-else />
   </div>
 </template>
@@ -32,6 +32,8 @@ const tabs: Array<{ id: ScreenView; num: string; label: string }> = [
 
 const view = ref<ScreenView>('portfolio');
 const cardDocId = ref(0);
+
+const onSaved = (docId: number): void => { cardDocId.value = docId; };
 
 const openPassport = (docId: number): void => {
   cardDocId.value = docId;

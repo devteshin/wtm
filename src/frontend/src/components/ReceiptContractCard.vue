@@ -181,19 +181,23 @@ import { ElMessage, ElMessageBox, type TableInstance } from 'element-plus';
 import { Plus, Delete } from '@element-plus/icons-vue';
 import { formatTwoDecimal, formatInteger, formatHighPrecision  } from '@/utils/numberFormat';
 import { formatDateShort } from '@/utils/dateFormat';
+import useApplicationStore from '@/store';
+const appStore = useApplicationStore();
+const api = appStore.api;
 
-import {
+
+/* import {
   fetchReceiptContractMeta,
   fetchReceiptContractDoc,
   saveReceiptContractDoc,
 } from '@/apiReceiptContract';
-
+ */
 // docId опционален: страницу паспорта можно открыть без выбора контракта
 const props = withDefaults(
   defineProps<{ docId?: number; editable?: boolean }>(),
   { docId: 0, editable: true },
 );
-const emit = defineEmits<{ (e: 'saved'): void }>();
+const emit = defineEmits<{ (e: 'saved', docId: number): void }>();
 
 const WEIGHT_PRECISION = 0; // кг
 const PRICE_PRECISION = 2;
@@ -345,21 +349,21 @@ const load = async (): Promise<void> => {
   if (!id) return;
   loading.value = true;
   try {
-    const doc = await fetchReceiptContractDoc(id);
-    if (id !== props.docId) return;   // контракт сменился, пока грузили — ответ не применяем
+    const doc = await api.fetchReceiptContractDoc({ doc_id: id });
+    if (id !== props.docId) return;   // контракт сменился — ответ не применяем
     loadedDoc.value = doc;
     mapFromDoc(doc);
   } catch (e) {
     console.error('Ошибка загрузки контракта:', e);
     ElMessage.error('Не удалось загрузить контракт');
   } finally {
-    loading.value = false;
+    if (id === props.docId) loading.value = false;  // гасит только актуальный вызов
   }
 };
 
 onMounted(async () => {
   try {
-    meta.value = await fetchReceiptContractMeta();
+    meta.value = await api.fetchReceiptContractMeta();
   } catch (e) {
     console.error('Ошибка загрузки справочников:', e);
     ElMessage.error('Не удалось загрузить справочники');
@@ -434,13 +438,18 @@ const toPayload = (): frontend.IReceiptContractDoc => ({
 const save = async (): Promise<void> => {
   saving.value = true;
   try {
-    loadedDoc.value = await saveReceiptContractDoc(toPayload());
+    const result = await api.saveReceiptContractDoc(toPayload());
+    // фиксируем назначенный id в обоих местах:
+    // loadedDoc — чтобы refetch/сверки видели актуальный документ,
+    // form.id — чтобы следующий save пошёл как PUT, а не POST-дубль
+    if (loadedDoc.value) loadedDoc.value.id = result.doc_id;
+    form.value.id = result.doc_id;
     snapshot.value = serialize(form.value);
     ElMessage.success('Контракт сохранён');
-    emit('saved');
-  } catch (e: any) {
+    emit('saved', result.doc_id);
+  } catch (e) {
     console.error('Ошибка сохранения контракта:', e);
-    ElMessage.error(e?.message ?? 'Не удалось сохранить контракт');
+    ElMessage.error((e as Error)?.message ?? 'Не удалось сохранить контракт');
   } finally {
     saving.value = false;
   }
