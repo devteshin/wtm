@@ -617,7 +617,7 @@ async def select_receipt_contract_doc(conn: Connection, doc_id: int):
         WHERE doc_id = %(doc_id)s
     """
     q_schedule = """
-        SELECT AS shipment_date, net_weight, receipt_date FROM receipt_contract_schedule
+        SELECT shipment_date, net_weight, receipt_date FROM receipt_contract_schedule
         WHERE doc_id = %(doc_id)s
     """
 

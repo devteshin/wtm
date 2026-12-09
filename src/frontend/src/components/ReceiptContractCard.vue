@@ -182,6 +182,7 @@ import { Plus, Delete } from '@element-plus/icons-vue';
 import { formatTwoDecimal, formatInteger, formatHighPrecision  } from '@/utils/numberFormat';
 import { formatDateShort } from '@/utils/dateFormat';
 import useApplicationStore from '@/store';
+
 const appStore = useApplicationStore();
 const api = appStore.api;
 

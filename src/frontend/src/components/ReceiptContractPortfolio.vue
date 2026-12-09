@@ -81,11 +81,16 @@ import { ref, computed, watch, onMounted } from 'vue';
 import { ElMessage } from 'element-plus';
 import { formatTwoDecimal, formatInteger } from '@/utils/numberFormat';
 import { formatDateShort } from '@/utils/dateFormat';
-import {
+import useApplicationStore from '@/store';
+
+const appStore = useApplicationStore();
+const api = appStore.api;
+
+/* import {
   fetchReceiptContractMeta,
   fetchReceiptContractBriefs,
 } from '@/apiReceiptContract';
-
+ */
 const emit = defineEmits<{ (e: 'open', docId: number): void }>();
 
 const formatters: Record<string, (v: unknown) => string> = {
@@ -142,7 +147,7 @@ const load = async (): Promise<void> => {
   loading.value = true;
   try {
     [rawBriefs.value, meta.value] = await Promise.all([
-      fetchReceiptContractBriefs(), fetchReceiptContractMeta(),
+      api.fetchReceiptContractBriefs(), api.fetchReceiptContractMeta(),
     ]);
   } catch (e) {
     console.error('Ошибка загрузки портфеля:', e);
