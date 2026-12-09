@@ -574,7 +574,7 @@ async def upsert_receipt_doc(conn, payload: dict) -> dict:
 
 
 async def select_receipt_contract_meta(conn: Connection):
-    q_element = "SELECT element_id AS id, CODE, umi AS measurement_unit, min_value, MAX_VALUE, 2 AS value_precision FROM element WHERE TYPE = 1 ORDER BY CODE"
+    q_element = "SELECT element_id AS id, code, umi AS measurement_unit, min_value, MAX_VALUE, 2 AS value_precision FROM element WHERE TYPE = 1 ORDER BY code"
     q_companies = "SELECT id, name FROM companies ORDER BY name"
     q_status = "SELECT id, STATUS AS name FROM receipt_contract_status ORDER BY id"
     q_nomenclature = "SELECT id, name FROM contract_nomenclature ORDER BY name"
