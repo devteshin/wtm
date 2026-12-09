@@ -4,12 +4,19 @@
     <!-- шапка -->
     <header class="card-head">
       <div class="head-caption">Паспорт контракта</div>
+
       <div class="head-row">
         <el-input v-model="form.doc_number" class="doc-number" placeholder="Номер контракта" />
         <el-select v-model="form.status_id" class="status-select" placeholder="Статус">
           <el-option v-for="s in meta?.contract_status_list ?? []" :key="s.id" :label="s.name" :value="s.id" />
         </el-select>
+        <!-- действия: всегда на виду, состояние то же, что было в футере -->
+        <div class="head-actions">
+          <el-button type="primary" :disabled="!isDirty" :loading="saving" @click="save">Сохранить</el-button>
+          <el-button :disabled="!isDirty" @click="revert">Отменить</el-button>
+        </div>
       </div>
+
       <div class="parties">
         <div class="party">
           <span class="field-label">Поставщик</span>
@@ -55,8 +62,8 @@
       </div>
       <div class="table-wrapper">
         <el-table ref="tableRef" :data="form.doc_items" show-summary :summary-method="getSummary"
-                  scrollbar-always-on empty-text="Строки не добавлены">
-            <el-table-column label="Материал" prop="contract_nomenclature_id" min-width="180">
+                  max-height="480" scrollbar-always-on empty-text="Строки не добавлены">
+            <el-table-column label="Материал" prop="contract_nomenclature_id" min-width="260" show-overflow-tooltip>
             <template #default="{ row }">
                 <el-select v-if="editable" v-model="row.contract_nomenclature_id" placeholder="—" filterable style="width: 100%">
                 <el-option v-for="m in meta?.contract_nomenclature_list ?? []" :key="m.id" :label="m.name" :value="m.id" />
@@ -65,7 +72,7 @@
             </template>
             </el-table-column>
 
-            <el-table-column label="Показатель" prop="indicator_id" min-width="150">
+            <el-table-column label="Показатель" prop="indicator_id" width="140">
             <template #default="{ row }">
                 <el-select v-if="editable" v-model="row.indicator_id" placeholder="—" filterable
                             style="width: 100%" @change="onIndicatorChanged(row as EditableItem)">
@@ -75,7 +82,7 @@
             </template>
             </el-table-column>
 
-            <el-table-column label="Значение" prop="indicator_value" min-width="150" align="right">
+            <el-table-column label="Значение" prop="indicator_value" width="140" align="right">
             <template #default="{ row }">
                 <div v-if="editable" class="value-cell">
                 <el-input-number v-model="row.indicator_value" class="value-input"
@@ -131,7 +138,7 @@
       </div>
       <div class="table-wrapper">
         <el-table ref="scheduleTableRef" :data="form.schedule" show-summary
-                  :summary-method="getScheduleSummary" scrollbar-always-on
+                  :summary-method="getScheduleSummary" scrollbar-always-on max-height="320"
                   empty-text="Отгрузки не запланированы">
           <el-table-column label="Отгрузка" prop="shipment_date" min-width="160">
             <template #default="{ row }">
@@ -168,10 +175,6 @@
       </div>
     </section>
 
-    <footer class="card-actions">
-      <el-button type="primary" :disabled="!isDirty" :loading="saving" @click="save">Сохранить</el-button>
-      <el-button :disabled="!isDirty" @click="revert">Отменить изменения</el-button>
-    </footer>
   </div>
 </template>
 
@@ -504,6 +507,7 @@ defineExpose({ reload: load });
 .doc-number { max-width: 380px; }
 .doc-number :deep(.el-input__inner) { font-size: 26px; font-weight: 700; }
 .status-select { width: 180px; }
+.head-actions { margin-left: auto; display: flex; gap: 8px; align-items: center; }
 
 .parties { display: flex; flex-wrap: wrap; gap: 16px 24px; margin-top: 8px; }
 .party { display: flex; flex-direction: column; gap: 4px; flex: 1; min-width: 220px; }

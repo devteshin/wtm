@@ -1,6 +1,6 @@
 <!-- src/components/ReceiptContracts.vue -->
 <template>
-  <div class="contracts-page">
+  <div class="contracts-page" :class="`page-${view}`">
     <nav class="screen-tabs">
       <button v-for="tab in tabs" :key="tab.id" type="button" class="screen-tab"
               :class="{ active: view === tab.id }" @click="switchTo(tab.id)">
@@ -56,6 +56,9 @@ const switchTo = (id: ScreenView): void => {
   flex-direction: column;
   gap: 20px;
 }
+
+.page-portfolio, .page-schedule { max-width: 1080px; }
+.page-card { max-width: 1440px; }
 
 .screen-tabs { display: flex; flex-wrap: wrap; gap: 10px; }
 .screen-tab {
