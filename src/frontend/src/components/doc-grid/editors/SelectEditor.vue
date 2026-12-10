@@ -1,11 +1,11 @@
 <!-- src/components/doc-grid/editors/SelectEditor.vue -->
-// src/components/doc-grid/editors/SelectEditor.vue
+
 <script setup lang="ts">
 import { ref, computed, onMounted } from 'vue';
 import type { ICellEditorParams } from 'ag-grid-community';
 
 /** токен служебной опции «Создать …» — не пересекается с реальными id */
-export const CREATE_TOKEN = '__create__';
+const CREATE_TOKEN = '__create__';
 
 const props = defineProps<{
   params: ICellEditorParams & {
