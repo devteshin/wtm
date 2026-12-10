@@ -764,6 +764,23 @@ async def upsert_receipt_contract_doc(conn, payload: dict) -> dict:
     return {"doc_id": doc_id}
 
 
+async def create_receipt_contract_nomenclature(conn: Connection, name: str):
+    if not name: 
+        raise LookupError(f"Некорректное наименование номенклатуры")
+
+    async with conn.cursor() as cur:
+        try:
+            await cur.execute("select id from contract_nomenclature where name = %s", name)
+            if result := await cur.fetchone():
+               return {"id": result["id"], "name": name}
+
+            await cur.execute("INSERT INTO contract_nomenclature (name) VALUES (%s)", name)
+            nomenclature_id = cur.lastrowid
+        except Exception:
+            raise
+    return {"id": nomenclature_id, "name": name}
+
+
 async def select_measurements_last(conn: Connection):
     q = """
     SELECT m.id AS measurement_id, m.name AS measurement

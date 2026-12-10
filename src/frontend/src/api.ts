@@ -1149,8 +1149,8 @@ class ClientAPI {
     }
 
     // POST /receipt-contracts/nomenclature → { id, name }
-    async createReceiptContractNomenclature(payload): Promise<frontend.IMetaOption> {
-        return this.request<frontend.IMetaOption>(`${BASE_URL}/receipt/contract/nomenclature/save`, {
+    async createReceiptContractNomenclature(payload: frontend.IReceiptContractNomenclatureCreatePayload): Promise<frontend.IMetaOption> {
+        return this.request<frontend.IMetaOption>(`${BASE_URL}/receipt/contract/nomenclature/create`, {
             method: "POST",
             body: JSON.stringify(payload),
         });

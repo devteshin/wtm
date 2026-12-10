@@ -794,4 +794,8 @@ declare namespace frontend {
     }
 
 
+    export interface IReceiptContractNomenclatureCreatePayload {
+        name: string;
+    }
+
 }

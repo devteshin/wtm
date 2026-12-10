@@ -14,7 +14,7 @@ from db import (check_user, select_task, select_tasks, change_password, select_m
                 fetch_measurement_kind, fetch_sample_kind, select_processing_scheme_measurements, select_processing_schemes,
                 select_scada_test_data,
                 select_receipt_meta, select_receipt_docs, upsert_receipt_doc,
-                select_receipt_contract_meta, select_receipt_contract_doc, select_receipt_contract_briefs, select_receipt_contract_schedule, upsert_receipt_contract_doc
+                select_receipt_contract_meta, select_receipt_contract_doc, select_receipt_contract_briefs, select_receipt_contract_schedule, upsert_receipt_contract_doc, create_receipt_contract_nomenclature
                 )
 
 from utils import jsonify
@@ -373,7 +373,17 @@ async def save_receipt_contract_doc(request: Request):
     
     return await jsonify(result, request)
 
+async def create_receipt_contract_nomenclature_handler(request: Request):
+    try:
+        payload = await request.json()
+    except Exception:
+        return await jsonify({"detail": "Некорректный JSON"}, request, status=400)
+    name = payload.get("name")
+    async with request.app["db"].acquire() as conn:
+        data = await create_receipt_contract_nomenclature(conn, name)
 
+    return await jsonify(data, request)
+    
 async def get_measurements_last(request: Request):
     async with request.app["db"].acquire() as conn:
         rows = await select_measurements_last(conn)
