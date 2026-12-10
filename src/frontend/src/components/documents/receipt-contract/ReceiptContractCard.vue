@@ -1,4 +1,4 @@
-<!-- src/components/ReceiptContractCard.vue -->
+<!-- src/components/documents/receipt-contract/ReceiptContractCard.vue -->
 <template>
   <div class="contract-card" v-loading="loading">
     <!-- шапка: без изменений, кроме привязок к header.* -->
@@ -91,10 +91,10 @@
     </section>
 
     <!-- мастер заполнения и сдвига: ScheduleFillPanel — следующий файл, контракт ниже -->
-    <ScheduleFillPanel v-model:open="fillOpen"
+<!--     <ScheduleFillPanel v-model:open="fillOpen"
                        :items="items" :schedule="schedule"
                        @apply="onFillApplied" @shift="onScheduleShift" />
-
+ -->
     <!-- создание номенклатуры из редактора ячейки (вариант Б) -->
     <el-dialog v-model="createOpen" title="Новая номенклатура" width="420px">
       <el-input v-model="createName" placeholder="Наименование" @keyup.enter="confirmCreate" />
@@ -126,7 +126,7 @@ import {
   isFilledItemRow, hasIncompleteSchedule,
 } from './receipt-contract.mapping';
 import { formatTwoDecimal, formatInteger, formatHighPrecision } from '@/utils/numberFormat';
-import ScheduleFillPanel from './fill/ScheduleFillPanel.vue';
+//import ScheduleFillPanel from './fill/ScheduleFillPanel.vue';
 
 const appStore = useApplicationStore();
 const api = appStore.api;
