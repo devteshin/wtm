@@ -16,6 +16,9 @@ export type FillContext<T> = {
 export type DocColDef<T> = ColDef & {
   /** 'copy' (по умолчанию) | 'increment' | функция для нестандартных режимов */
   fillMode?: 'copy' | 'increment' | ((ctx: FillContext<T>) => T[keyof T] | null);
+  /** callback создания справочной опции из редактора (SelectEditor) */
+  onCreate?: (name: string, ctx: CreateOptionContext) => void;
+
 };
 
 /** Контракт того, что DocGrid отдаёт наружу через defineExpose */

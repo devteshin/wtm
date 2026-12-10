@@ -136,30 +136,40 @@ export const computeScheduleTotals = (rows: ScheduleRow[]) => ({
 const safeWeight = (v: number | null): string =>
   v === null || Number.isNaN(v) ? '' : formatTwoDecimal(v);
 
-// ---------- колонки: номенклатура ----------
 export const makeItemColumns = (opts: {
   nomenclature: () => frontend.IMetaOption[];
-  indicators: () => frontend.IIndicator[];      // коды для отображения
-  indicatorsDetail: () => frontend.IIndicator[]; // precision/min/max/unit
+  indicators: () => frontend.IIndicator[];   // один список: и для отображения, и для деталей
   editable: boolean;
 }): DocColDef<ContractItemRow>[] => [
-  {
+{
     field: 'nomenclatureId',
     headerName: 'Номенклатура',
     minWidth: 260,
     editable: opts.editable,
-    cellEditor: SelectEditor,
-    cellEditorParams: () => ({ options: opts.nomenclature() }),
-    valueFormatter: (p) => opts.nomenclature().find(o => o.id === p.value)?.name ?? '',
+    cellEditor: 'SelectEditor',
+    cellEditorPopup: true,                    // как в приёмке
+    cellEditorPopupPosition: 'under',
+    cellEditorParams: () => ({ options: opts.nomenclature() }),   // функция, не объект
+    valueFormatter: (p) =>
+      p.node?.rowPinned
+        ? String(p.value ?? '')
+        : opts.nomenclature().find((o) => o.id === p.value)?.name ?? '',
   },
   {
     field: 'indicatorId',
     headerName: 'Показатель',
     width: 140,
     editable: opts.editable,
-    cellEditor: SelectEditor,
-    cellEditorParams: () => ({ options: opts.indicators() }),
-    valueFormatter: (p) => opts.indicators().find(o => o.id === p.value)?.code ?? '',
+    cellEditor: 'SelectEditor',
+    cellEditorPopup: true,
+    cellEditorPopupPosition: 'under',
+    cellEditorParams: () => ({
+      options: opts.indicators().map((i) => ({ id: i.id, name: i.code })),
+    }),
+    valueFormatter: (p) =>
+      p.node?.rowPinned
+        ? String(p.value ?? '')
+        : opts.indicators().find((o) => o.id === p.value)?.code ?? '',
   },
   {
     field: 'indicatorValue',
@@ -167,9 +177,8 @@ export const makeItemColumns = (opts: {
     width: 140,
     editable: opts.editable,
     cellEditor: 'agNumberCellEditor',
-    // точность/границы — по показателю конкретной строки
     cellEditorParams: (p) => {
-      const ind = opts.indicatorsDetail().find(i => i.id === p.data?.indicatorId);
+      const ind = opts.indicators().find((i) => i.id === p.data?.indicatorId);
       return {
         precision: ind?.value_precision ?? 2,
         step: 10 ** -(ind?.value_precision ?? 2),
@@ -178,12 +187,13 @@ export const makeItemColumns = (opts: {
       };
     },
     valueFormatter: (p) => {
-      const v = p.value;
-      if (v == null) return '';
-      const unit = opts.indicatorsDetail().find(i => i.id === p.data?.indicatorId)?.measurement_unit ?? '';
-      return `${formatHighPrecision(Number(v))}${unit ? ' ' + unit : ''}`;
+      if (p.value == null) return '';
+      const ind = opts.indicators().find((i) => i.id === p.data?.indicatorId);
+      const unit = ind?.measurement_unit ?? '';
+      return `${formatHighPrecision(Number(p.value))}${unit ? ' ' + unit : ''}`;
     },
   },
+  // netWeight, price, amount — без изменений от прошлой версии
   {
     field: 'netWeight',
     headerName: 'Количество, кг',
@@ -208,8 +218,6 @@ export const makeItemColumns = (opts: {
     headerName: 'Стоимость, ₽',
     width: 140,
     editable: false,
-    // расчётная колонка; pinned-строке итогов значение отдаём напрямую —
-    // иначе valueGetter посчитает 0 от данных итоговой строки
     valueGetter: (p) => p.node?.rowPinned
       ? (p.data?.amount ?? '')
       : (p.data ? (p.data.netWeight ?? 0) * (p.data.price ?? 0) : null),
@@ -224,7 +232,10 @@ export const scheduleColumns: DocColDef<ScheduleRow>[] = [
     headerName: 'Дата отгрузки',
     width: 150,
     cellEditor: DateEditor,
-    valueFormatter: (p) => (p.value ? formatDateShort(p.value as string) : ''),
+    valueFormatter: (p) =>
+    p.node?.rowPinned
+        ? String(p.value ?? '')
+        : (p.value ? formatDateShort(p.value as string) : ''),
     fillMode: (ctx) =>
       ctx.sourceValue ? addIsoDays(ctx.sourceValue as string, ctx.offset) : null,
   },
@@ -242,7 +253,10 @@ export const scheduleColumns: DocColDef<ScheduleRow>[] = [
     headerName: 'Дата приёмки',
     width: 150,
     cellEditor: DateEditor,
-    valueFormatter: (p) => (p.value ? formatDateShort(p.value as string) : ''),
+    valueFormatter: (p) =>
+    p.node?.rowPinned
+        ? String(p.value ?? '')
+        : (p.value ? formatDateShort(p.value as string) : ''),
     // приёмка следует за отгрузкой: при протягивании сдвигается вместе с ней
     fillMode: (ctx) =>
       ctx.sourceValue ? addIsoDays(ctx.sourceValue as string, ctx.offset) : null,

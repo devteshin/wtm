@@ -4,13 +4,14 @@
 import { ref, computed, onMounted } from 'vue';
 import type { ICellEditorParams } from 'ag-grid-community';
 
+type SelectOption = { id: number; name: string };
+
 /** токен служебной опции «Создать …» — не пересекается с реальными id */
 const CREATE_TOKEN = '__create__';
 
 const props = defineProps<{
   params: ICellEditorParams & {
-    options: frontend.IMetaOption[];
-    /** колбэк создания: документ открывает диалог, POST, коммитит значение */
+    options: SelectOption[];
     onCreate?: (name: string, ctx: { rowId: string; colId: string }) => void;
   };
 }>();
@@ -89,9 +90,11 @@ onMounted(() => {
     filterable
     :filter-method="onFilter"
     default-first-option
+    :fit-input-width="380"
     size="small"
     @change="onSelect"
     @visible-change="onVisibleChange"
     @keydown.esc="onEsc"
   />
 </template>
+

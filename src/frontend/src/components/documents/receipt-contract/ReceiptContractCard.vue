@@ -91,10 +91,10 @@
     </section>
 
     <!-- мастер заполнения и сдвига: ScheduleFillPanel — следующий файл, контракт ниже -->
-<!--     <ScheduleFillPanel v-model:open="fillOpen"
+     <ScheduleFillPanel v-model:open="fillOpen"
                        :items="items" :schedule="schedule"
                        @apply="onFillApplied" @shift="onScheduleShift" />
- -->
+ 
     <!-- создание номенклатуры из редактора ячейки (вариант Б) -->
     <el-dialog v-model="createOpen" title="Новая номенклатура" width="420px">
       <el-input v-model="createName" placeholder="Наименование" @keyup.enter="confirmCreate" />
@@ -126,7 +126,7 @@ import {
   isFilledItemRow, hasIncompleteSchedule,
 } from './receipt-contract.mapping';
 import { formatTwoDecimal, formatInteger, formatHighPrecision } from '@/utils/numberFormat';
-//import ScheduleFillPanel from './fill/ScheduleFillPanel.vue';
+import ScheduleFillPanel from './fill/ScheduleFillPanel.vue';
 
 const appStore = useApplicationStore();
 const api = appStore.api;
@@ -165,8 +165,7 @@ const unitOf = (id: number | null): string => indicatorById(id)?.measurement_uni
 // ---------- колонки ----------
 const itemColumns = computed(() => makeItemColumns({
   nomenclature: () => meta.value?.contract_nomenclature_list ?? [],
-  indicators: () => meta.value?.indicator_list ?? [],
-  indicatorsDetail: () => indicatorList.value,
+  indicators: () => meta.value?.indicator_list ?? [],   // без indicatorsDetail
   editable: props.editable,
 }));
 
@@ -401,22 +400,57 @@ defineExpose({ reload: load });
   display: flex;
   flex-direction: column;
   gap: 20px;
-  background: #faf7f2;
+  background: #faf7f2;               /* фирменный фон панели */
   border-radius: 12px;
   padding: 24px 28px;
 }
 
-/* шапка — без изменений */
-.head-caption { font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--el-text-color-secondary); }
-.head-row { display: flex; align-items: center; gap: 12px; margin-top: 4px; }
+/* шапка */
+.head-caption {
+  font-size: 12px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--el-text-color-secondary);
+}
+.head-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 4px;
+}
 .doc-number { max-width: 380px; }
 .doc-number :deep(.el-input__inner) { font-size: 26px; font-weight: 700; }
 .status-select { width: 180px; }
 .head-actions { margin-left: auto; display: flex; gap: 8px; align-items: center; }
-.parties { display: flex; flex-wrap: wrap; gap: 16px 24px; margin-top: 8px; }
 
-/* секции и гриды */
+.parties { display: flex; flex-wrap: wrap; gap: 16px 24px; margin-top: 8px; }
+.party { display: flex; flex-direction: column; gap: 4px; flex: 1; min-width: 220px; }
+.party-date { flex: 0 0 auto; }
+.field-label { font-size: 12px; color: var(--el-text-color-secondary); }
+
+/* ключевые цифры: белая карточка, разделители между колонками */
+.kpis {
+  display: flex;
+  background: #fff;
+  border: 1px solid var(--el-border-color-lighter);
+  border-radius: 12px;
+  overflow: hidden;
+}
+.kpi {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 18px 24px;
+}
+.kpi + .kpi { border-left: 1px solid var(--el-border-color-lighter); }
+.kpi-label { font-size: 12px; color: var(--el-text-color-secondary); }
+.kpi-value { font-size: 32px; font-weight: 700; color: var(--el-text-color-primary); line-height: 1.1; }
+.kpi-value small { font-size: 14px; font-weight: 500; color: var(--el-text-color-secondary); }
+
+/* секции — белые карточки на бежевой панели, как в эталоне */
 .card-section {
+  background: #fff;
   border: 1px solid var(--el-border-color-lighter);
   border-radius: 12px;
   padding: 20px;
@@ -424,11 +458,13 @@ defineExpose({ reload: load });
 .section-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
 .section-title { font-weight: 600; color: var(--el-text-color-primary); }
 .section-tools { display: flex; align-items: center; gap: 10px; }
+
+/* гриды: высоты вместо el-table max-height, flex-контейнер под DocGrid */
 .grid-box {
-  height: 420px;
+  height: 480px;                     /* как max-height таблицы номенклатуры */
   display: flex;
   flex-direction: column;
   min-width: 0;
 }
-.grid-box-schedule { height: 320px; }
+.grid-box-schedule { height: 320px; } /* как max-height графика */
 </style>

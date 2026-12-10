@@ -9,7 +9,7 @@
 </template>
 
 <script setup lang="ts" generic="T extends { id: number | string }">
-import { ref, watch, computed, shallowRef, onMounted, onBeforeUnmount } from 'vue';
+import { ref, watch, computed, shallowRef, onMounted, onBeforeUnmount, nextTick } from 'vue';
 import { AgGridVue } from 'ag-grid-vue3';
 import {
   themeQuartz,
@@ -68,6 +68,11 @@ const emitGridReady = (api: GridApi): void =>
 const rows = shallowRef<T[]>(props.rows ?? []);
 const wrapRef = ref<HTMLElement | null>(null);
 
+// эхо-подавление: собственные структурные изменения (onRowsChanged → update:rows
+// → props.rows) не перезагружают rowData; проходят только внешние замены
+// (загрузка документа, revert, применение мастера)
+let suppressRowsWatch = false;
+
 const {
   handlers, commands, handleProps, handleVisible, handleStyle, selectedCount,
 } = useEditableGrid<T>({
@@ -75,8 +80,11 @@ const {
   columns: computed(() => props.columns),
   createRow: () => props.createRow(),
   wrap: wrapRef,
-  onRowsChanged: () => emitUpdateRows([...rows.value]),
-  // обёртка: ссылка на props читается на каждый вызов — гейт живёт, пока жив компонент
+  onRowsChanged: () => {
+    suppressRowsWatch = true;
+    emitUpdateRows([...rows.value]);
+    void nextTick(() => { suppressRowsWatch = false; });
+  },
   canAppend: (r) => (props.canAppend ? props.canAppend(r) : true),
 });
 
@@ -87,15 +95,18 @@ const {
 const wrappedColumns = computed<DocColDef<T>[]>(() => {
   if (!props.onCreateOption) return props.columns;
   return props.columns.map((col) => {
-    if (col.cellEditor !== SelectEditor) return col;
-    const orig = col.cellEditorParams;
-    return {
+    // редактор может быть задан прямой ссылкой или строковым ключом — ловим обе
+    if (col.cellEditor !== 'SelectEditor' && col.cellEditor !== SelectEditor) return col;
+
+    const baseParams = col.cellEditorParams;
+    const wrapped = {
       ...col,
-      cellEditorParams: (p: ICellEditorParams) => ({
-        ...((typeof orig === 'function' ? orig(p) : orig) ?? {}),
+      cellEditorParams: (p: any) => ({
+        ...(typeof baseParams === 'function' ? baseParams(p) : (baseParams ?? {})),
         onCreate: props.onCreateOption,
       }),
     };
+    return wrapped;
   });
 });
 
@@ -116,7 +127,13 @@ const applyTotals = (): void => {
   );
 };
 watch(() => props.totalsRow, applyTotals);
-
+// внешняя замена массива строк: синхронизируем shallowRef и rowData грида
+watch(() => props.rows, (newRows) => {
+  const next = newRows ?? [];
+  if (suppressRowsWatch || next === rows.value) return;
+  rows.value = next;
+  commands.getApi()?.setGridOption('rowData', next);
+});
 const canEdit = (params: EditableCallbackParams): boolean => {
   if (params.node?.rowPinned) return false;
 
