@@ -1,3 +1,4 @@
+// src/documents/receipt/receipt.mapping.ts
 import { RECEIPT_DOC_TYPE, emptyRow, type ReceiptDocData, type ReceiptRow } from './receipt.config';
 import { type MetaKey } from '@/storeReceiptMeta';
 

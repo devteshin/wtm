@@ -1131,7 +1131,7 @@ class ClientAPI {
             this.request<frontend.IReceiptContractDoc>(`${BASE_URL}/receipt/contract/doc${qs ? `?${qs}` : ''}`));
     }
 
-    async saveReceiptContractDoc(payload: frontend.IReceiptContractDoc): Promise<frontend.IReceiptContractSaveResult> {
+    async saveReceiptContractDoc(payload: frontend.IReceiptContractSavePayload): Promise<frontend.IReceiptContractSaveResult> {
         return this.request<frontend.IReceiptContractSaveResult>(`${BASE_URL}/receipt/contract/save`, {
             method: "POST",
             body: JSON.stringify(payload),
@@ -1148,7 +1148,13 @@ class ClientAPI {
             this.request<frontend.IReceiptContractScheduleEntries>(`${BASE_URL}/receipt/contract/schedule`));
     }
 
-
+    // POST /receipt-contracts/nomenclature → { id, name }
+    async createReceiptContractNomenclature(payload): Promise<frontend.IMetaOption> {
+        return this.request<frontend.IMetaOption>(`${BASE_URL}/receipt/contract/nomenclature/save`, {
+            method: "POST",
+            body: JSON.stringify(payload),
+        });
+    }
 
 
 }

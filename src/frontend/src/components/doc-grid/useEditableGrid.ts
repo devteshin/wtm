@@ -22,6 +22,13 @@ type Options<T> = {
   wrap: Ref<HTMLElement | null>;
   /** структурные изменения (добавление/удаление/очистка) */
   onRowsChanged?: () => void;
+  /**
+   * Гейт автодобавления: Enter в последней строке добавляет новую строку
+   * только если функция вернула true. Не задан — поведение прежнее
+   * (добавлять всегда). График контракта передаёт canAppendScheduleRow:
+   * строки должны быть заполнены полностью (все три реквизита).
+   */
+  canAppend?: (rows: T[]) => boolean;
 };
 
 export function useEditableGrid<T extends { id: number | string }>(options: Options<T>) {
@@ -79,7 +86,11 @@ export function useEditableGrid<T extends { id: number | string }>(options: Opti
     const ev = e.event as KeyboardEvent | undefined;
     if (!ev || !api) return;
     if (ev.key === 'Enter' && api.getEditingCells().length > 0) {
-      if (e.rowIndex === options.rows.value.length - 1) pendingAppend = true;
+      if (e.rowIndex === options.rows.value.length - 1) {
+        // гейт: неполная последняя строка блокирует автодобавление
+        if (options.canAppend && !options.canAppend(options.rows.value)) return;
+        pendingAppend = true;
+      }
     }
   };
 
@@ -136,6 +147,11 @@ export function useEditableGrid<T extends { id: number | string }>(options: Opti
     if (!wrap) return null;
     const rowEls = Array.from(wrap.querySelectorAll<HTMLElement>('div.ag-row[row-index]'));
     if (!rowEls.length) return null;
+
+    // указатель выше первой rendered-строки — тянуть некуда (иначе
+    // nearest = последняя строка и заливка прыгает в конец)
+    const firstRect = rowEls[0].getBoundingClientRect();
+    if (y < firstRect.top) return null;
 
     let nearest: HTMLElement | null = null;
     for (const el of rowEls) {
@@ -219,6 +235,14 @@ export function useEditableGrid<T extends { id: number | string }>(options: Opti
 
   // ---------- команды ----------
 
+  /** точечная запись значения в ячейку по id строки (это RowNode.setDataValue в v32/33) */
+  const setCellValue = (rowId: string, colId: string, value: unknown): void => {
+    const node = api?.getRowNode(rowId);
+    if (!node || node.rowPinned) return;
+    node.setDataValue(colId, value);
+  };
+
+
   /** единая точка добавления: локальный массив + транзакция гриду */
   const appendRows = (newRows: T[]): void => {
     if (!newRows.length) return;
@@ -271,7 +295,7 @@ export function useEditableGrid<T extends { id: number | string }>(options: Opti
       onSelectionChanged,
       onBodyScroll: () => repositionHandle(),
     },
-    commands: { appendRows, removeSelectedRows, clearAll, fillDown, focusCell, getApi },
+    commands: { setCellValue, appendRows, removeSelectedRows, clearAll, fillDown, focusCell, getApi },
     handleProps: { onMouseDown: onHandleMouseDown },
     handleVisible, handleStyle, selectedCount,
   };

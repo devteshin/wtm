@@ -442,11 +442,10 @@ const onRemoveMaterial = async (materialId: number) => {
   display: flex;
   flex-direction: column;
   gap: 10px;
-  overflow: hidden; /* перебить дефолтный overflow: auto у el-main,
-                       чтобы скролл крутился внутри таблиц, а не в main */
+  overflow: hidden; 
 }
 
-.materials-table {          /* это корневой класс MaterialsTable */
+.materials-table {    
   flex: 1 1 70%;
   min-height: 0;
 }
@@ -485,7 +484,7 @@ const onRemoveMaterial = async (materialId: number) => {
   display: flex;
   align-items: center;
   gap: 8px;
-  margin: 10px 0;   /* ровный вертикальный ритм между тумблерами */
+  margin: 10px 0;
 }
 
 

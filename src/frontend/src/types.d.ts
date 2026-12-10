@@ -707,6 +707,7 @@ declare namespace frontend {
     }
 
     export interface IReceiptContractDocItem {
+        id: number;
         contract_nomenclature_id: number;
         indicator_id: number;
         indicator_value: number;
@@ -715,6 +716,7 @@ declare namespace frontend {
     }
 
     export interface IReceiptContractScheduleItem {
+        id: number;
         shipment_date: string | null;  // YYYY-MM-DD
         net_weight: number | null;     // кг
         receipt_date: string | null;   // YYYY-MM-DD
@@ -759,5 +761,37 @@ declare namespace frontend {
     export interface IReceiptContractSaveResult {
         doc_id: number;
     }
+
+        /** Строка номенклатуры в payload сохранения: БЕЗ id — бэкенд делает
+        полную замену строк (delete + insert), Вариант А */
+    export interface IReceiptContractDocSaveItem {
+        contract_nomenclature_id: number;
+        indicator_id: number;
+        indicator_value: number;
+        net_weight: number;
+        price: number;
+    }
+
+    /** Строка графика в payload сохранения: БЕЗ id, даты — null или ISO */
+    export interface IReceiptContractScheduleSaveItem {
+        shipment_date: string | null;
+        net_weight: number;
+        receipt_date: string | null;
+    }
+
+    /** Payload сохранения контракта. id: 0 = новый документ.
+        Отличия от IReceiptContractDoc (ответ GET): без id в строках,
+        doc_date допускает null (validateDoc не пустит пустую дату до сюда). */
+    export interface IReceiptContractSavePayload {
+        id: number;
+        doc_number: string;
+        doc_date: string | null;
+        supplier_id: number;
+        manufacturer_id: number;
+        status_id: number;
+        doc_items: IReceiptContractDocSaveItem[];
+        schedule: IReceiptContractScheduleSaveItem[];
+    }
+
 
 }

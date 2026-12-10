@@ -15,12 +15,12 @@ import {
   themeQuartz,
   type GridApi, type GridOptions,
   type CellValueChangedEvent, type IRowNode, type EditableCallbackParams,
+  type ICellEditorParams,
 } from 'ag-grid-community';
 import { useEditableGrid } from '@/components/doc-grid/useEditableGrid';
-import type { DocColDef } from './types';
+import type { DocColDef, CreateOptionFn } from './types';
 import SelectEditor from './editors/SelectEditor.vue';
 import MultiSelectEditor from './editors/MultiSelectEditor.vue';
-
 
 const props = defineProps<{
   /** начальные строки; дальше массив живёт внутри — наружу через v-model:rows */
@@ -30,6 +30,18 @@ const props = defineProps<{
   totalsRow?: Record<string, unknown> | null;
   /** фабрика пустой строки — нужна для Enter-автодобавления */
   createRow: () => T;
+  /**
+   * Гейт добавления строк: Enter в последней строке добавляет новую
+   * только при true. Не задан — автодобавление всегда разрешено
+   * (поведение документа приёмки). График передаёт canAppendScheduleRow.
+   */
+  canAppend?: (rows: T[]) => boolean;
+  /**
+   * Колбэк «создать справочную позицию» для колонок с SelectEditor
+   * (создание номенклатуры из ячейки). Прокидывается в cellEditorParams
+   * всех select-колонок; редактор вызывает его вместо коммита значения.
+   */
+  onCreateOption?: CreateOptionFn;
 }>();
 
 // runtime-объявление событий; типизация — по одной функции на событие:
@@ -64,6 +76,36 @@ const {
   createRow: () => props.createRow(),
   wrap: wrapRef,
   onRowsChanged: () => emitUpdateRows([...rows.value]),
+  // обёртка: ссылка на props читается на каждый вызов — гейт живёт, пока жив компонент
+  canAppend: (r) => (props.canAppend ? props.canAppend(r) : true),
+});
+
+/**
+ * Колонки с прокинутым onCreateOption: в cellEditorParams select-колонок
+ * добавляется колбэк «создать позицию». Остальные колонки проходят как есть.
+ */
+const wrappedColumns = computed<DocColDef<T>[]>(() => {
+  if (!props.onCreateOption) return props.columns;
+  return props.columns.map((col) => {
+    if (col.cellEditor !== SelectEditor) return col;
+    const orig = col.cellEditorParams;
+    return {
+      ...col,
+      cellEditorParams: (p: ICellEditorParams) => ({
+        ...((typeof orig === 'function' ? orig(p) : orig) ?? {}),
+        onCreate: props.onCreateOption,
+      }),
+    };
+  });
+});
+
+// колонки зависят от меты, которая грузится после монтирования —
+// подаем их в грид реактивно, иначе formatter'ы встретят пустые справочники
+watch(wrappedColumns, (cols) => {
+  const api = commands.getApi();
+  if (!api) return;
+  api.setGridOption('columnDefs', cols as GridOptions['columnDefs']);
+  api.refreshCells({ force: true });
 });
 
 // итоги: документ считает — DocGrid только рисует pinned-строку
@@ -93,11 +135,12 @@ const canEdit = (params: EditableCallbackParams): boolean => {
 
 const gridOptions: GridOptions = {
   // кастомные cell-редакторы: ключ = строка в cellEditor конфига колонки
+  // (легаси для документа приёмки; новые конфиги — прямые ссылки на компоненты)
   components: {
     SelectEditor,
     MultiSelectEditor,
-  },  
-  columnDefs: props.columns as GridOptions['columnDefs'],
+  },
+  columnDefs: wrappedColumns.value as GridOptions['columnDefs'],
   rowData: rows.value,
   defaultColDef: {
     flex: 1,
@@ -132,7 +175,7 @@ const gridOptions: GridOptions = {
   onCellKeyDown: handlers.onCellKeyDown,
   onCellEditingStopped: handlers.onCellEditingStopped,
   onCellValueChanged: (e) => emitCellChanged(e),
-  onSelectionChanged: () =>{
+  onSelectionChanged: () => {
     handlers.onSelectionChanged();
     emitSelectionChanged(commands.getApi()?.getSelectedNodes() ?? []);
   },
@@ -156,7 +199,6 @@ onBeforeUnmount(() => {
   wrapRef.value?.removeEventListener('focusin', onFocusIn);
   wrapRef.value?.removeEventListener('focusout', onFocusOut);
 });
-
 
 defineExpose({ ...commands, selectedCount });
 </script>
@@ -223,5 +265,4 @@ defineExpose({ ...commands, selectedCount });
 .grid-wrap:not(.is-focused) .fill-handle {
   display: none;
 }
-
 </style>

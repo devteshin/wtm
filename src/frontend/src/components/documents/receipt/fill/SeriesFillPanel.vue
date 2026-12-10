@@ -1,3 +1,4 @@
+// src/documents/receipt/fill/SeriesFillPanel.vue
 <script setup lang="ts">
 import { ref } from 'vue';
 import type { SeriesFillPayload } from '@/components/documents/shared/fill-panel';

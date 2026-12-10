@@ -19,7 +19,7 @@
 <script setup lang="ts">
 import { ref } from 'vue';
 import ReceiptContractPortfolio from './ReceiptContractPortfolio.vue';
-import ReceiptContractCard from './ReceiptContractCard.vue';
+import ReceiptContractCard from '@/components/documents/receipt-contract/ReceiptContractCard.vue';
 import ReceiptContractSchedule from './ReceiptContractSchedule.vue';
 
 type ScreenView = 'portfolio' | 'card' | 'schedule';

@@ -612,12 +612,12 @@ async def select_receipt_contract_doc(conn: Connection, doc_id: int):
     """
 
     q_doc_items = """
-        SELECT contract_nomenclature_id, indicator_id, indicator_value, net_weight, price
+        SELECT id, contract_nomenclature_id, indicator_id, indicator_value, net_weight, price
         FROM receipt_contract_items       
         WHERE doc_id = %(doc_id)s
     """
     q_schedule = """
-        SELECT shipment_date, net_weight, receipt_date FROM receipt_contract_schedule
+        SELECT id, shipment_date, net_weight, receipt_date FROM receipt_contract_schedule
         WHERE doc_id = %(doc_id)s
     """
 

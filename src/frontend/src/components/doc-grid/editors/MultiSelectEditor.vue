@@ -1,3 +1,4 @@
+<!-- src/components/doc-grid/editors/MultiSelectEditor.vue -->
 <script setup lang="ts">
 import { ref, computed, onMounted } from 'vue';
 import type { ICellEditorParams } from 'ag-grid-community';

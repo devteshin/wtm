@@ -20,6 +20,7 @@ export type DocColDef<T> = ColDef & {
 
 /** Контракт того, что DocGrid отдаёт наружу через defineExpose */
 export type DocGridApi<T extends { id: number | string }> = {
+  setCellValue: (rowId: string, colId: string, value: unknown)=> void;
   appendRows: (rows: T[]) => void;
   removeSelectedRows: () => void;
   clearAll: () => void;
@@ -30,3 +31,8 @@ export type DocGridApi<T extends { id: number | string }> = {
   selectedCount: number;
 };
 
+/** контекст ячейки, из которой редактор запросил создание справочной позиции */
+export type CreateOptionContext = { rowId: string; colId: string };
+
+/** колбэк документа: дедупликация + диалог создания + коммит значения в ячейку */
+export type CreateOptionFn = (name: string, ctx: CreateOptionContext) => void;

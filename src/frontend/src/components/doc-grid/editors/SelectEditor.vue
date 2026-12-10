@@ -1,26 +1,70 @@
+<!-- src/components/doc-grid/editors/SelectEditor.vue -->
+// src/components/doc-grid/editors/SelectEditor.vue
 <script setup lang="ts">
 import { ref, computed, onMounted } from 'vue';
 import type { ICellEditorParams } from 'ag-grid-community';
 
+/** токен служебной опции «Создать …» — не пересекается с реальными id */
+export const CREATE_TOKEN = '__create__';
+
 const props = defineProps<{
-  params: ICellEditorParams & { options: frontend.IMetaOption[] };
+  params: ICellEditorParams & {
+    options: frontend.IMetaOption[];
+    /** колбэк создания: документ открывает диалог, POST, коммитит значение */
+    onCreate?: (name: string, ctx: { rowId: string; colId: string }) => void;
+  };
 }>();
 
+/** опция списка: значение — реальный id (number) или служебный токен (string) */
+type V2Option = { label: string; value: number | string };
 
-const v2Options = computed(() =>
-  (props.params.options ?? []).map((o) => ({ label: o.name, value: o.id })),
-);
+const v2Options = computed<V2Option[]>(() => {
+  const all: V2Option[] = (props.params.options ?? [])
+    .map((o) => ({ label: o.name, value: o.id }));
+  const q = query.value.trim().toLowerCase();
+  // фильтрация вручную: заданный filter-method отключает встроенную у EP
+  const filtered = q ? all.filter((o) => o.label.toLowerCase().includes(q)) : all;
+  // «Создать» — только на непустой запрос без точного совпадения после нормализации
+  if (q && !all.some((o) => o.label.trim().replace(/\s+/g, ' ').toLowerCase() === q)) {
+    filtered.push({ label: `Создать «${query.value.trim()}»`, value: CREATE_TOKEN });
+  }
+  return filtered;
+});
 
-const value = ref<number | null>(null);
+// union-модель: select-v2 может временно держать токен —
+// getValue отфильтрует его по typeof, токен в ячейку не уйдёт
+const value = ref<number | string | null>(null);
+const original = ref<number | null>(null);
+const query = ref('');
+const dropdownOpen = ref(false);
 
-function getValue(): number | null { return value.value ?? null; }
+// при обрыве правки — прежнее значение, а не токен
+function getValue(): number | null {
+  return typeof value.value === 'number' ? value.value : (original.value ?? null);
+}
 function commit(): void { props.params.stopEditing(); }
 defineExpose({ getValue });
 
-const dropdownOpen = ref(false);
+function onSelect(v: number | string | null): void {
+  if (v === CREATE_TOKEN) {
+    const text = query.value.trim();
+    value.value = original.value;          // правку не коммитим
+    props.params.stopEditing();            // редактор закрывается ДО диалога
+    query.value = '';
+    props.params.onCreate?.(text, {
+      rowId: String(props.params.node?.id ?? ''),
+      colId: String(props.params.colDef.field ?? ''),
+    });
+    return;
+  }
+  commit();
+}
+
+function onFilter(q: string): void { query.value = q; }
 
 function onVisibleChange(v: boolean): void {
   dropdownOpen.value = v;
+  if (v) query.value = '';                 // новое открытие — без прежнего фильтра
   if (!v) commit();
 }
 
@@ -32,21 +76,22 @@ function onEsc(e: KeyboardEvent): void {
 }
 
 onMounted(() => {
-  value.value = (props.params.value as number) ?? null;
+  original.value = (props.params.value as number) ?? null;
+  value.value = original.value;            // иначе открытие на заполненной ячейке стирает значение
 });
 </script>
 
 <template>
-    <el-select-v2
-        v-model="value"
-        :options="v2Options"
-        :teleported="false"
-        filterable
-        default-first-option
-        size="small"
-        @change="commit"
-        @visible-change="onVisibleChange"
-        @keydown.esc="onEsc"
-    >
-    </el-select-v2>
+  <el-select-v2
+    v-model="value"
+    :options="v2Options"
+    :teleported="false"
+    filterable
+    :filter-method="onFilter"
+    default-first-option
+    size="small"
+    @change="onSelect"
+    @visible-change="onVisibleChange"
+    @keydown.esc="onEsc"
+  />
 </template>

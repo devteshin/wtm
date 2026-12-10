@@ -83,10 +83,10 @@ import { ref, computed, onMounted } from 'vue';
 import { ElMessage } from 'element-plus';
 import { relDateLabel, formatDateShort, parseIsoDate, startOfToday } from '@/utils/dateFormat';
 import { formatTwoDecimal, formatInteger } from '@/utils/numberFormat';
-import {
-  fetchReceiptContractMeta,
-  fetchReceiptContractSchedule,
-} from '@/apiReceiptContract';
+import useApplicationStore from '@/store';
+
+const appStore = useApplicationStore();
+const api = appStore.api;
 
 const formatters: Record<string, (v: unknown) => string> = {
   weight: (v) => (v == null || v === '' ? '—' : formatInteger(Number(v))),
@@ -149,7 +149,7 @@ const load = async (): Promise<void> => {
   loading.value = true;
   try {
     [rawEntries.value, meta.value] = await Promise.all([
-      fetchReceiptContractSchedule(), fetchReceiptContractMeta(),
+      api.fetchReceiptContractSchedule(), api.fetchReceiptContractMeta(),
     ]);
   } catch (e) {
     console.error('Ошибка загрузки графика поставок:', e);

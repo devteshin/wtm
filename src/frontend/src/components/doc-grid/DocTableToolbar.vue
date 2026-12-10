@@ -1,5 +1,6 @@
+<!-- src/components/doc-grid/DocTableToolbar.vue -->
 <script setup lang="ts">
-import { ref } from 'vue';
+import { ref, computed, useSlots } from 'vue';
 import { Plus, Delete, BottomRight, MagicStick } from '@element-plus/icons-vue';
 
 const props = defineProps<{
@@ -12,6 +13,11 @@ const emit = defineEmits<{
   (e: 'remove-selected'): void;
   (e: 'fill-down'): void;
 }>();
+
+// слот fill-panel передаёт только документ с серией тар.
+// Без слота кнопка «Заполнить…» рисовала бы пустой drawer — скрываем.
+const slots = useSlots();
+const hasFillPanel = computed(() => !!slots['fill-panel']);
 
 const fillVisible = ref(false);
 </script>
@@ -39,14 +45,17 @@ const fillVisible = ref(false);
 
     <span class="doc-toolbar__separator" />
 
-    <el-tooltip content="Заполнение по правилам документа" placement="top">
-      <el-button :icon="MagicStick" @click="fillVisible = true">
-        Заполнить…
-      </el-button>
-    </el-tooltip>
+    <template v-if="hasFillPanel">
+      <span class="doc-toolbar__separator" />
+      <el-tooltip content="Заполнение по правилам документа" placement="top">
+        <el-button :icon="MagicStick" @click="fillVisible = true">
+          Заполнить…
+        </el-button>
+      </el-tooltip>
+    </template>
 
     <el-drawer
-      v-model="fillVisible"
+      v-model="hasFillPanel"
       direction="btt"
       size="160px"
       :with-header="true"

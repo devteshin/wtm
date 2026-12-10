@@ -418,7 +418,7 @@ const removeScheduleItem = async (row: EditableScheduleItem): Promise<void> => {
 };
 
 // ---------- сохранение ----------
-const toPayload = (): frontend.IReceiptContractDoc => ({
+const toPayload = (): frontend.IReceiptContractSavePayload => ({
   id: form.value.id,
   doc_number: form.value.doc_number,
   doc_date: form.value.doc_date ?? '',
