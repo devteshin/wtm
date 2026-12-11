@@ -125,17 +125,23 @@ const preview = computed<string>(() => {
   const n = effectiveCount.value;
   if (!n) return hasWeight.value || hasCount.value
     ? '' : '— укажите количество и/или вес отгрузки';
+
   if (hasWeight.value) {
-    const total = n * perShipment.value!;
-    const last = total - perShipment.value! * (n - 1);
-    const tail = hasCount.value
-      ? (total > remaining.value
-          ? `— превышение остатка на ${formatInteger(total - remaining.value)} кг`
-          : total < remaining.value
-            ? `— останется нераспределённым ${formatInteger(remaining.value - total)} кг`
-            : '— точно по остатку')
-      : `— последняя отгрузка ${formatInteger(last)} кг`;
-    return `${n} отгрузок × ${formatInteger(perShipment.value!)} кг = ${formatInteger(total)} кг ${tail}`;
+    const w = perShipment.value!;
+    if (hasCount.value) {
+      // оба указаны: ровно n полных отгрузок, превышение/недобор — по остатку
+      const total = n * w;
+      const tail = total > remaining.value
+        ? `— превышение остатка на ${formatInteger(total - remaining.value)} кг`
+        : total < remaining.value
+          ? `— останется нераспределённым ${formatInteger(remaining.value - total)} кг`
+          : '— точно по остатку';
+      return `${n} отгрузок × ${formatInteger(w)} кг = ${formatInteger(total)} кг ${tail}`;
+    }
+    // только вес: сумма = остатку, последняя забирает недовес — та же
+    // формула, что в onApply: Math.min(w, remaining − w × i)
+    const last = remaining.value - w * (n - 1);
+    return `${n} отгрузок × ${formatInteger(w)} кг = ${formatInteger(remaining.value)} кг — последняя ${formatInteger(last)} кг`;
   }
   return `${n} отгрузок — остаток делится поровну, дробный хвост в последней`;
 });

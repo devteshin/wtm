@@ -86,6 +86,8 @@ export const headerFields: HeaderFieldDef[] = assertKeys([
 export const columns: DocColDef<ReceiptRow>[] = [
   {
     field: 'material', headerName: 'Материал',
+    flex: 3,
+    minWidth: 320,
     cellEditor: 'SelectEditor',
     cellEditorPopup: true,
     cellEditorPopupPosition: 'under',

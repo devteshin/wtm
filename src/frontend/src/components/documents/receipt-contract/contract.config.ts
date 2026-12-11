@@ -192,7 +192,7 @@ export const makeItemColumns = (opts: {
       if (p.value == null) return '';
       const ind = opts.indicators().find((i) => i.id === p.data?.indicatorId);
       const unit = ind?.measurement_unit ?? '';
-      return `${formatHighPrecision(Number(p.value))}${unit ? ' ' + unit : ''}`;
+      return `${formatTwoDecimal(Number(p.value))}${unit ? ' ' + unit : ''}`;
     },
   },
   // netWeight, price, amount — без изменений от прошлой версии
@@ -205,7 +205,7 @@ export const makeItemColumns = (opts: {
     editable: opts.editable,
     cellEditor: 'agNumberCellEditor',
     cellEditorParams: { precision: 0, step: 1, min: 0 },
-    valueFormatter: (p) => (p.value == null ? '' : formatInteger(Number(p.value))),
+    valueFormatter: (p) => (p.value == null ? '' : formatTwoDecimal(Number(p.value))),
   },
   {
     field: 'price',

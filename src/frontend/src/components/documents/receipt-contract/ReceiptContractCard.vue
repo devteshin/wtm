@@ -140,7 +140,7 @@ const emit = defineEmits<{ (e: 'saved', docId: number): void }>();
 // ---------- форматтеры (реестр локального уровня, как в текущей версии) ----------
 const formatters: Record<string, (v: unknown) => string> = {
   money: (v) => (v == null || v === '' ? '—' : formatTwoDecimal(Number(v))),
-  weight: (v) => (v == null || v === '' ? '—' : formatInteger(Number(v))),
+  weight: (v) => (v == null || v === '' ? '—' : formatTwoDecimal(Number(v))),
   value: (v) => (v == null || v === '' ? '—' : formatHighPrecision(Number(v))),
 };
 const formatCell = (value: unknown, type?: string): string =>

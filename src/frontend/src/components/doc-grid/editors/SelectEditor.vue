@@ -6,6 +6,9 @@ import type { ICellEditorParams } from 'ag-grid-community';
 
 type SelectOption = { id: number; name: string };
 
+// ref на компонент селекта — для программной фокусировки при старте правки
+const selectRef = ref<{ focus: () => void } | null>(null);
+
 /** токен служебной опции «Создать …» — не пересекается с реальными id */
 const CREATE_TOKEN = '__create__';
 
@@ -78,26 +81,58 @@ function onEsc(e: KeyboardEvent): void {
   if (!dropdownOpen.value) commit();
 }
 
+// оболочка нужна, чтобы найти внутренний инпут селекта
+const shellRef = ref<HTMLElement | null>(null);
+
 onMounted(() => {
   original.value = (props.params.value as number) ?? null;
-  value.value = original.value;            // иначе открытие на заполненной ячейке стирает значение
+  value.value = original.value;
+
+  requestAnimationFrame(() => {
+    const input = shellRef.value?.querySelector<HTMLInputElement>('input');
+    if (!input) return;
+
+    input.focus();
+
+    // клик от двойного клика доходит до общего предка ячейки и селекта,
+    // а не до самого селекта — панель открываем синтетическим кликом
+    input.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
+
+    // правка по клавише: ag-grid глотает первый символ и отдаёт его
+    // редактору через eventKey — вводим его в инпут вручную
+    const key = props.params.eventKey;
+    if (key) {
+      input.value = key;
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+    }
+  });
 });
+
 </script>
 
 <template>
-  <el-select-v2
-    v-model="value"
-    :options="v2Options"
-    :teleported="false"
-    filterable
-    :filter-method="onFilter"
-    default-first-option
-    :fit-input-width="true"
-    :style="{ width: editorWidth }"
-    size="small"
-    @change="onSelect"
-    @visible-change="onVisibleChange"
-    @keydown.esc="onEsc"
-  />
+  <div ref="shellRef" class="select-editor-shell">
+    <el-select-v2
+      ref="selectRef"
+      v-model="value"
+      :options="v2Options"
+      :teleported="false"
+      filterable
+      :filter-method="onFilter"
+      default-first-option
+      :fit-input-width="true"
+      :style="{ width: editorWidth }"
+      size="small"
+      @change="onSelect"
+      @visible-change="onVisibleChange"
+      @keydown.esc="onEsc"
+    />
+  </div>
 </template>
 
+<style scoped>
+.select-editor-shell {
+  width: 100%;
+}
+
+</style>  
