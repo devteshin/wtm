@@ -115,7 +115,7 @@ const routes: Array<RouteRecordRaw> = [
     },
     {
         path: '/test_receipt_contracts',
-        component: () => import('@/components/ReceiptContracts.vue'),
+        component: () => import('@/components/documents/receipt-contract/ReceiptContracts.vue'),
     },
     {
         path: '/test_scada',
