@@ -1,7 +1,8 @@
 <!-- src/components/doc-grid/DocTableToolbar.vue -->
 <script setup lang="ts">
 import { ref, computed, useSlots } from 'vue';
-import { Plus, Delete, BottomRight, MagicStick } from '@element-plus/icons-vue';
+import { Plus, Delete, BottomRight, MagicStick, ArrowDown } from '@element-plus/icons-vue';
+import { ElMessageBox } from 'element-plus';
 
 const props = defineProps<{
   /** число выделенных строк: 0 — кнопка удаления неактивна */
@@ -10,6 +11,7 @@ const props = defineProps<{
 
 const emit = defineEmits<{
   (e: 'add-row'): void;
+  (e: 'add-rows', count: number): void;
   (e: 'remove-selected'): void;
   (e: 'fill-down'): void;
 }>();
@@ -20,6 +22,31 @@ const slots = useSlots();
 const hasFillPanel = computed(() => !!slots['fill-panel']);
 
 const fillVisible = ref(false);
+
+function onAddCommand(cmd: string | number | object): void {
+  if (cmd === 'custom') { void askCustomCount(); return; }
+  const n = Number(cmd);
+  if (Number.isInteger(n) && n > 0) emit('add-rows', n);
+}
+
+// произвольное количество: промпт с проверкой на целое число и разумный потолок
+async function askCustomCount(): Promise<void> {
+  try {
+    const { value } = await ElMessageBox.prompt(
+      'Сколько строк добавить?', 'Добавить строки',
+      {
+        inputValue: '5',
+        inputPattern: /^\d{1,3}$/,
+        inputErrorMessage: 'Введите целое число от 1 до 999',
+        confirmButtonText: 'Добавить',
+        cancelButtonText: 'Отмена',
+      },
+    );
+    const n = Number(value);
+    if (n > 0) emit('add-rows', n);
+  } catch { /* пользователь отменил — ничего не делаем */ }
+}
+
 </script>
 
 <template>
@@ -27,6 +54,18 @@ const fillVisible = ref(false);
     <el-tooltip content="Добавить строку" placement="top">
       <el-button :icon="Plus" circle text @click="emit('add-row')" />
     </el-tooltip>
+
+    <el-dropdown trigger="click" @command="onAddCommand">
+      <el-button :icon="ArrowDown" circle text title="Добавить несколько строк" />
+      <template #dropdown>
+        <el-dropdown-menu>
+          <el-dropdown-item :command="5">5 строк</el-dropdown-item>
+          <el-dropdown-item :command="10">10 строк</el-dropdown-item>
+          <el-dropdown-item :command="20">20 строк</el-dropdown-item>
+          <el-dropdown-item command="custom" divided>Другое количество…</el-dropdown-item>
+        </el-dropdown-menu>
+      </template>
+    </el-dropdown>
 
     <el-tooltip content="Удалить выбранные" placement="top">
       <el-button
@@ -55,7 +94,7 @@ const fillVisible = ref(false);
     </template>
 
     <el-drawer
-      v-model="hasFillPanel"
+      v-model="fillVisible"
       direction="btt"
       size="160px"
       :with-header="true"

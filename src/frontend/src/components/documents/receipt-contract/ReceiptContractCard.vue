@@ -60,7 +60,7 @@
         <span class="section-title">Номенклатура</span>
         <DocTableToolbar v-if="editable"
                          :selected-count="itemsGridRef?.selectedCount ?? 0"
-                         @add-row="addItem" @remove-selected="removeItems" @fill-down="fillDownItems" />
+                         @add-rows="addItems" @add-row="addItem" @remove-selected="removeItems" @fill-down="fillDownItems" />
       </div>
       <div class="grid-box">
         <DocGrid ref="itemsGridRef" v-model:rows="items" :columns="itemColumns"
@@ -80,7 +80,7 @@
           </el-button>
           <DocTableToolbar v-if="editable"
                            :selected-count="scheduleGridRef?.selectedCount ?? 0"
-                           @add-row="addScheduleItem" @remove-selected="removeScheduleItems"
+                           @add-rows="addScheduleItems" @add-row="addScheduleItem" @remove-selected="removeScheduleItems"
                            @fill-down="fillDownSchedule" />
         </div>
       </div>
@@ -243,6 +243,11 @@ const addItem = (): void => {
   void nextTick(() => itemsGridRef.value?.focusCell(items.value.length - 1, 'nomenclatureId', true));
 };
 
+const addItems = (count = 1): void => {
+  itemsGridRef.value?.appendRows(Array.from({ length: count }, () => emptyItemRow()));
+  void nextTick(() => itemsGridRef.value?.focusCell(items.value.length - 1, 'nomenclatureId', true));
+};
+
 const addScheduleItem = (): void => {
   // гейт: Enter и кнопка не добавляют строку поверх неполной (согласовано)
   if (!canAppendScheduleRow(schedule.value)) {
@@ -252,6 +257,16 @@ const addScheduleItem = (): void => {
   scheduleGridRef.value?.appendRows([emptyScheduleRow()]);
   void nextTick(() => scheduleGridRef.value?.focusCell(schedule.value.length - 1, 'shipmentDate', true));
 };
+
+const addScheduleItems = (count = 1): void => {
+  if (!canAppendScheduleRow(schedule.value)) {
+    ElMessage.warning('Заполните строки графика: дата отгрузки, вес и дата приёмки');
+    return;
+  }
+  scheduleGridRef.value?.appendRows(Array.from({ length: count }, () => emptyScheduleRow()));
+  void nextTick(() => scheduleGridRef.value?.focusCell(schedule.value.length - 1, 'shipmentDate', true));
+};
+
 
 const confirmRemove = async (text: string): Promise<boolean> => {
   try {
