@@ -11,6 +11,8 @@
           <el-option v-for="s in meta?.contract_status_list ?? []" :key="s.id" :label="s.name" :value="s.id" />
         </el-select>
         <div class="head-actions">
+          <el-button v-if="canDelete" type="danger" plain
+                     :loading="deleting" @click="removeDoc">Удалить</el-button>
           <el-button type="primary" :disabled="!isDirty" :loading="saving" @click="save">Сохранить</el-button>
           <el-button :disabled="!isDirty" @click="revert">Отменить</el-button>
         </div>
@@ -135,7 +137,11 @@ const props = withDefaults(
   defineProps<{ docId?: number; editable?: boolean }>(),
   { docId: 0, editable: true },
 );
-const emit = defineEmits<{ (e: 'saved', docId: number): void }>();
+const emit = defineEmits<{
+  (e: 'saved', docId: number): void;
+  (e: 'deleted', docId: number): void;
+}>();
+
 
 // ---------- форматтеры (реестр локального уровня, как в текущей версии) ----------
 const formatters: Record<string, (v: unknown) => string> = {
@@ -160,7 +166,6 @@ const snapshot = ref('');
 // ---------- справочники ----------
 const indicatorList = computed<frontend.IIndicator[]>(() => meta.value?.indicator_list ?? []);
 const indicatorById = (id: number | null) => indicatorList.value.find(i => i.id === id) ?? null;
-const unitOf = (id: number | null): string => indicatorById(id)?.measurement_unit ?? '';
 
 // ---------- колонки ----------
 const itemColumns = computed(() => makeItemColumns({
@@ -386,6 +391,38 @@ const save = async (): Promise<void> => {
     saving.value = false;
   }
 };
+
+// ---------- удаление документа ----------
+const deleting = ref(false);
+
+// удалять можно только сохранённый документ: у нового (props.docId = 0)
+// удалять нечего, а после первого сохранения id живёт в loadedDoc
+const canDelete = computed(() => Boolean(loadedDoc.value));
+
+const removeDoc = async (): Promise<void> => {
+  const id = loadedDoc.value?.id ?? 0;
+  if (!id) return;
+
+  // при несохранённых правках предупреждаем явно: откат их не вернёт
+  const msg = isDirty.value
+    ? 'В документе есть несохранённые изменения — они будут потеряны. Удалить документ?'
+    : `Удалить документ контракта №${header.value.docNumber.trim() || id}?`;
+  if (!(await confirmRemove(msg))) return;
+
+  deleting.value = true;
+  try {
+    await api.deleteReceiptContractDoc({ doc_id: id });
+    ElMessage.success('Документ удалён');
+    emit('deleted', id);
+  } catch (e) {
+    console.error('Ошибка удаления документа:', e);
+    ElMessage.error((e as Error)?.message ?? 'Не удалось удалить документ');
+  } finally {
+    deleting.value = false;
+  }
+};
+
+
 
 const revert = (): void => {
   if (loadedDoc.value) applyDoc(loadedDoc.value);

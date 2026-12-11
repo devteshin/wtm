@@ -764,6 +764,14 @@ async def upsert_receipt_contract_doc(conn, payload: dict) -> dict:
     return {"doc_id": doc_id}
 
 
+async def delete_receipt_contract_doc(conn: Connection, doc_id: int):
+    async with conn.cursor() as cur:
+        await cur.execute(
+            "delete from receipt_contract_doc where id = %(doc_id)s",
+            {"doc_id": doc_id},
+        )
+        await conn.commit()
+
 async def create_receipt_contract_nomenclature(conn: Connection, name: str):
     if not name: 
         raise LookupError(f"Некорректное наименование номенклатуры")

@@ -11,7 +11,7 @@
     <!-- v-if, а не v-show: экраны пересоздаются, портфель и график
          после возврата видят свежий список (в т.ч. новые контракты) -->
     <ReceiptContractPortfolio v-if="view === 'portfolio'" @open="openPassport" />
-    <ReceiptContractCard v-else-if="view === 'card'" :doc-id="cardDocId"  @saved="onSaved" />
+    <ReceiptContractCard v-else-if="view === 'card'" :doc-id="cardDocId"  @saved="onSaved"  @deleted="onDeleted"/>
     <ReceiptContractSchedule v-else />
   </div>
 </template>
@@ -34,6 +34,13 @@ const view = ref<ScreenView>('portfolio');
 const cardDocId = ref(0);
 
 const onSaved = (docId: number): void => { cardDocId.value = docId; };
+
+// после удаления возвращаемся в портфель; сбрасываем docId,
+// чтобы «Паспорт контракта» из таба открыл пустую форму, а не удалённый документ
+const onDeleted = (docId: number): void => {
+  if (cardDocId.value === docId) cardDocId.value = 0;
+  view.value = 'portfolio';
+};
 
 const openPassport = (docId: number): void => {
   cardDocId.value = docId;

@@ -14,7 +14,7 @@ from db import (check_user, select_task, select_tasks, change_password, select_m
                 fetch_measurement_kind, fetch_sample_kind, select_processing_scheme_measurements, select_processing_schemes,
                 select_scada_test_data,
                 select_receipt_meta, select_receipt_docs, upsert_receipt_doc,
-                select_receipt_contract_meta, select_receipt_contract_doc, select_receipt_contract_briefs, select_receipt_contract_schedule, upsert_receipt_contract_doc, create_receipt_contract_nomenclature
+                select_receipt_contract_meta, select_receipt_contract_doc, select_receipt_contract_briefs, select_receipt_contract_schedule, upsert_receipt_contract_doc, create_receipt_contract_nomenclature, delete_receipt_contract_doc
                 )
 
 from utils import jsonify
@@ -372,6 +372,25 @@ async def save_receipt_contract_doc(request: Request):
         return await jsonify({"detail": str(e)}, request, status=409)
     
     return await jsonify(result, request)
+
+# POST /api/receipt/contract/delete
+async def delete_receipt_contract_doc_handler(request: Request):
+    try:
+        body = await request.json()
+    except Exception:
+        return await jsonify({"detail": "Ожидался JSON"}, request, status=400)
+
+    doc_id_raw = body.get("doc_id")
+    if not isinstance(doc_id_raw, int) or doc_id_raw <= 0:
+        return await jsonify({"detail": "doc_id обязателен и должен быть больше нуля"}, request, status=400)
+
+    try:
+        async with request.app["db"].acquire() as conn:
+            await delete_receipt_contract_doc(conn, doc_id_raw)
+    except Exception as e:
+        return await jsonify({"detail": str(e)}, request, status=500)
+
+    return await jsonify({"ok": True}, request)
 
 async def create_receipt_contract_nomenclature_handler(request: Request):
     try:

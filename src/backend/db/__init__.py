@@ -12,7 +12,7 @@ from .db import (
     insert_measurement_data, update_measurement_data, upsert_measurement_data_value, delete_measurement_data_value, delete_measurement_data,
     fetch_measurement_kind, fetch_sample_kind, select_processing_scheme_measurements, select_processing_schemes, 
     select_receipt_meta, select_receipt_docs, upsert_receipt_doc, 
-    select_receipt_contract_meta, select_receipt_contract_doc, select_receipt_contract_briefs, select_receipt_contract_schedule, upsert_receipt_contract_doc, create_receipt_contract_nomenclature,
+    select_receipt_contract_meta, select_receipt_contract_doc, select_receipt_contract_briefs, select_receipt_contract_schedule, upsert_receipt_contract_doc, create_receipt_contract_nomenclature, delete_receipt_contract_doc,
     DocumentExistsError, ItemsExistsError, ItemsConsumptionError, MaterialError
 )
 from .scada_db import select_scada_test_data, tdatetime_to_iso
@@ -93,5 +93,6 @@ __all__ = (
     "select_receipt_contract_schedule", 
     "upsert_receipt_contract_doc",
     "create_receipt_contract_nomenclature",
+    "delete_receipt_contract_doc",
     "tdatetime_to_iso"    
 )

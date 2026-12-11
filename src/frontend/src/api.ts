@@ -1138,6 +1138,13 @@ class ClientAPI {
         });
     }
 
+    async deleteReceiptContractDoc(payload: frontend.IReceiptContractDeletePayload): Promise<frontend.IReceiptContractDeleteResult> {
+        return await this.request<frontend.IReceiptContractDeleteResult>(`${BASE_URL}/receipt/contract/delete`, {
+            method: "POST",
+            body: JSON.stringify(payload),
+        });
+    }
+
     async fetchReceiptContractBriefs(): Promise<frontend.IReceiptContractBriefs> {       // портфель
         return this.requestSafe(() =>
             this.request<frontend.IReceiptContractBriefs>(`${BASE_URL}/receipt/contract/briefs`));

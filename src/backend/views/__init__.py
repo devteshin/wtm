@@ -12,7 +12,7 @@ from .handlers import (
     get_measurements_last, get_measurements_chart, get_processing_scheme_measurements, get_processing_schemes,
     post_measurement_data, put_measurement_data, put_measurement_data_value, delete_measurement_data_handler, delete_measurement_data_value_handler,
     get_scada_test, get_receipt_meta, get_receipt_docs, save_receipt_doc, 
-    get_receipt_contract_meta, get_receipt_contract_doc, save_receipt_contract_doc, get_receipt_contract_briefs, get_receipt_contract_schedule, create_receipt_contract_nomenclature_handler)
+    get_receipt_contract_meta, get_receipt_contract_doc, save_receipt_contract_doc, get_receipt_contract_briefs, get_receipt_contract_schedule, create_receipt_contract_nomenclature_handler, delete_receipt_contract_doc_handler)
 
 
 def index_spa(path: str, filename: str):
@@ -91,6 +91,7 @@ def setup_handlers(app: Application):
         ("GET", "/api/receipt/contract/briefs", get_receipt_contract_briefs, "get_receipt_contract_briefs"),
         ("GET", "/api/receipt/contract/schedule", get_receipt_contract_schedule, "get_receipt_contract_schedule"),
         ("POST", "/api/receipt/contract/save", save_receipt_contract_doc, "save_receipt_contract_doc"),
+        ("POST", "/api/receipt/contract/delete", delete_receipt_contract_doc_handler, "delete_receipt_contract_doc_handler"),
         ("POST", "/api/receipt/contract/nomenclature/create", create_receipt_contract_nomenclature_handler, "create_receipt_contract_nomenclature_handler"),
     ]
     for method, path, func, name in [*views]:
