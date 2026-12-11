@@ -16,6 +16,8 @@ const props = defineProps<{
   };
 }>();
 
+const editorWidth = computed(() => `${props.params.column.getActualWidth()}px`);
+
 /** опция списка: значение — реальный id (number) или служебный токен (string) */
 type V2Option = { label: string; value: number | string };
 
@@ -90,7 +92,8 @@ onMounted(() => {
     filterable
     :filter-method="onFilter"
     default-first-option
-    :fit-input-width="380"
+    :fit-input-width="true"
+    :style="{ width: editorWidth }"
     size="small"
     @change="onSelect"
     @visible-change="onVisibleChange"

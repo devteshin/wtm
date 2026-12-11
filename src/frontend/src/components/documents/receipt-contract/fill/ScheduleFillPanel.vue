@@ -1,5 +1,5 @@
 <!-- src/components/documents/receipt-contract/fill/ScheduleFillPanel.vue -->
- <template>
+<template>
   <el-dialog
     :model-value="open"
     title="Заполнить график поставок"
@@ -19,7 +19,12 @@
                         format="DD.MM.YYYY" value-format="YYYY-MM-DD" />
       </el-form-item>
       <el-form-item label="Отгрузок">
-        <el-input-number v-model="count" :min="1" :max="120" :precision="0" />
+        <el-input-number v-model="count" :min="1" :max="120" :precision="0"
+                         placeholder="авто" class="count-input" />
+      </el-form-item>
+      <el-form-item label="Вес отгрузки, кг">
+        <el-input-number v-model="perShipment" :min="0" :max="999999" :precision="2"
+                         placeholder="авто" class="count-input" />
       </el-form-item>
       <el-form-item label="Интервал, дней">
         <el-input-number v-model="intervalDays" :min="1" :max="365" :precision="0" />
@@ -27,12 +32,15 @@
       <el-form-item label="Приёмка через, дней">
         <el-input-number v-model="receiptOffset" :min="0" :max="90" :precision="0" />
       </el-form-item>
+
       <el-form-item label="Распределить вес">
         <span v-if="remaining > 0" class="weight-line">
           {{ formatInteger(remaining) }} кг
-          <small class="weight-hint">— поровну, остаток в последней отгрузке</small>
         </span>
         <span v-else class="weight-hint">— нечего распределять</span>
+      </el-form-item>
+      <el-form-item v-if="preview" label="">
+        <span class="weight-hint">{{ preview }}</span>
       </el-form-item>
     </el-form>
 
@@ -53,13 +61,13 @@
 
     <template #footer>
       <el-button @click="emit('update:open', false)">Отмена</el-button>
-      <el-button type="primary" :disabled="remaining <= 0" @click="onApply">Заполнить</el-button>
+      <el-button type="primary" :disabled="!canApply" @click="onApply">Заполнить</el-button>
     </template>
   </el-dialog>
 </template>
 
 <script setup lang="ts">
-import { ref, computed, watch } from 'vue';
+import { ref, computed } from 'vue';
 import { ElMessage } from 'element-plus';
 import { formatInteger } from '@/utils/numberFormat';
 import {
@@ -81,7 +89,8 @@ const emit = defineEmits<{
 
 const mode = ref<'append' | 'replace'>('append');
 const startDate = ref('');
-const count = ref(1);
+const count = ref<number | null>(null);          // null = вычислить
+const perShipment = ref<number | null>(null);    // null = вычислить
 const intervalDays = ref(14);
 const receiptOffset = ref(3);
 const shiftFrom = ref('');
@@ -95,6 +104,56 @@ const remaining = computed(() => {
   return Math.max(total - scheduled, 0);
 });
 
+const hasCount = computed(() => count.value != null && count.value > 0);
+const hasWeight = computed(() => perShipment.value != null && perShipment.value > 0);
+
+/**
+ * Сценарий по заполненности полей:
+ *  both      — прямое заполнение: count × вес, остаток не трогаем;
+ *  onlyCount — остаток делится поровну (прежнее поведение);
+ *  onlyWeight — count = ceil(остаток / вес), последняя забирает недовес.
+ */
+const effectiveCount = computed<number | null>(() => {
+  if (!remaining.value) return null;
+  if (hasCount.value) return count.value!;
+  if (hasWeight.value) return Math.ceil(remaining.value / perShipment.value!);
+  return null;
+});
+
+/** человекочитаемый прогноз будущего заполнения */
+const preview = computed<string>(() => {
+  const n = effectiveCount.value;
+  if (!n) return hasWeight.value || hasCount.value
+    ? '' : '— укажите количество и/или вес отгрузки';
+  if (hasWeight.value) {
+    const total = n * perShipment.value!;
+    const last = total - perShipment.value! * (n - 1);
+    const tail = hasCount.value
+      ? (total > remaining.value
+          ? `— превышение остатка на ${formatInteger(total - remaining.value)} кг`
+          : total < remaining.value
+            ? `— останется нераспределённым ${formatInteger(remaining.value - total)} кг`
+            : '— точно по остатку')
+      : `— последняя отгрузка ${formatInteger(last)} кг`;
+    return `${n} отгрузок × ${formatInteger(perShipment.value!)} кг = ${formatInteger(total)} кг ${tail}`;
+  }
+  return `${n} отгрузок — остаток делится поровну, дробный хвост в последней`;
+});
+
+/** превышение остатка — блокируем заполнение */
+const overflow = computed<boolean>(() => {
+  if (!hasWeight.value || !hasCount.value) return false;
+  return count.value! * perShipment.value! > remaining.value;
+});
+
+const canApply = computed(() =>
+  remaining.value > 0
+  && startDate.value !== ''
+  && effectiveCount.value != null
+  && effectiveCount.value <= 120
+  && !overflow.value,
+);
+
 /** +N дней к ISO-дате, без часовых сюрпризов — только UTC-арифметика */
 const addDays = (iso: string, days: number): string => {
   const [y, m, d] = iso.split('-').map(Number);
@@ -105,7 +164,8 @@ const addDays = (iso: string, days: number): string => {
 const reset = (): void => {
   mode.value = 'append';
   startDate.value = new Date().toISOString().slice(0, 10);
-  count.value = 1;
+  count.value = null;
+  perShipment.value = null;
   intervalDays.value = 14;
   receiptOffset.value = 3;
   shiftFrom.value = '';
@@ -113,23 +173,34 @@ const reset = (): void => {
 };
 
 const onApply = (): void => {
+  const n = effectiveCount.value;
   if (!startDate.value) {
     ElMessage.warning('Укажите дату первой отгрузки');
     return;
   }
-  const total = remaining.value;
-  if (total <= 0) return;
+  if (!n) return;
 
-  const n = count.value;
-  const base = Math.floor(total / n);
-  const remainder = total - base * n;     // копейки распределения уходят в последнюю строку
+  // вес каждой строки по выбранному сценарию
+  const weights: number[] = [];
+  if (hasWeight.value) {
+    const w = perShipment.value!;
+    for (let i = 0; i < n; i++) {
+      weights.push(hasCount.value ? w : Math.min(w, remaining.value - w * i));
+    }
+  } else {
+    const base = Math.floor(remaining.value / n);
+    const remainder = remaining.value - base * n; // хвост — в последнюю строку
+    for (let i = 0; i < n; i++) {
+      weights.push(i === n - 1 ? base + remainder : base);
+    }
+  }
 
-  const rows: ScheduleRow[] = Array.from({ length: n }, (_, i) => {
+  const rows: ScheduleRow[] = weights.map((netWeight, i) => {
     const shipment = addDays(startDate.value, i * intervalDays.value);
     return {
       ...emptyScheduleRow(),
       shipmentDate: shipment,
-      netWeight: i === n - 1 ? base + remainder : base,
+      netWeight,
       receiptDate: addDays(shipment, receiptOffset.value),
     };
   });
@@ -149,6 +220,7 @@ const onShift = (): void => {
 </script>
 
 <style scoped>
+.count-input { width: 160px; }
 .weight-line { font-size: 15px; font-weight: 600; }
 .weight-hint { color: var(--el-text-color-secondary); font-weight: 400; }
 </style>

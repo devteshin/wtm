@@ -124,16 +124,58 @@ export function useEditableGrid<T extends { id: number | string }>(options: Opti
       `div.ag-row[row-index="${rowIndex}"] [col-id="${colId}"]`,
     ) ?? null;
 
+
+  /** ближайший прокручиваемый предок ячейки — вьюпорт грида.
+      Класс вьюпорта меняется между версиями ag-grid, ищем по overflow */
+  const findScroller = (from: HTMLElement): HTMLElement | null => {
+    const wrap = options.wrap.value;
+    let node: HTMLElement | null = from.parentElement;
+    while (node && node !== wrap) {
+      const oy = getComputedStyle(node).overflowY;
+      if (oy === 'auto' || oy === 'scroll') return node;
+      node = node.parentElement;
+    }
+    return wrap; // фолбэк: границей считаем сам wrap
+  };
+
+  /** видимая полоса тела грида: тело скроллится целиком, но сверху
+      его перекрывает заголовок, снизу — pinned-строка итогов */
+  const visibleBodyBand = (scroller: HTMLElement): { top: number; bottom: number; left: number; right: number } => {
+    const vp = scroller.getBoundingClientRect();
+    let top = vp.top;
+    let bottom = vp.bottom;
+
+    const header = options.wrap.value?.querySelector<HTMLElement>('.ag-header');
+    if (header) top = Math.max(top, header.getBoundingClientRect().bottom);
+
+    const pinned = options.wrap.value?.querySelector<HTMLElement>('.ag-pinned-bottom-viewport');
+    if (pinned) bottom = Math.min(bottom, pinned.getBoundingClientRect().top);
+
+    return { top, bottom, left: vp.left, right: vp.right };
+  };  
+
   // в v36 у GridApi нет getCell — ищем ячейку в DOM грида
   const repositionHandle = (): void => {
     const wrap = options.wrap.value;
     if (!anchor || !wrap) { handleVisible.value = false; return; }
+
     const cell = wrap.querySelector<HTMLElement>(
       `.ag-row[row-index="${anchor.rowIndex}"] .ag-cell[col-id="${anchor.colId}"]`,
     );
     if (!cell) { handleVisible.value = false; return; }
-    const wrapRect = wrap.getBoundingClientRect();
+
+    const scroller = findScroller(cell);
     const r = cell.getBoundingClientRect();
+    const band = visibleBodyBand(scroller ?? wrap);
+
+    // буферные строки рендерятся за пределами вьюпорта — элемент есть в DOM,
+    // но ячейка невидима; показываем маркер только при пересечении
+    const visible =
+      r.bottom > band.top && r.bottom < band.bottom &&
+      r.right > band.left && r.right < band.right;
+    if (!visible) { handleVisible.value = false; return; }
+
+    const wrapRect = wrap.getBoundingClientRect();
     handleStyle.value = {
       left: `${r.right - wrapRect.left - 4}px`,
       top: `${r.bottom - wrapRect.top - 4}px`,
@@ -293,7 +335,7 @@ export function useEditableGrid<T extends { id: number | string }>(options: Opti
     handlers: {
       onGridReady, onCellFocused, onCellKeyDown, onCellEditingStopped,
       onSelectionChanged,
-      onBodyScroll: () => repositionHandle(),
+      onBodyScroll: () => requestAnimationFrame(repositionHandle),
     },
     commands: { setCellValue, appendRows, removeSelectedRows, clearAll, fillDown, focusCell, getApi },
     handleProps: { onMouseDown: onHandleMouseDown },

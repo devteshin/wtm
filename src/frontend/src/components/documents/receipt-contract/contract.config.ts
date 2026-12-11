@@ -122,13 +122,11 @@ export const buildScheduleFillRows = (p: ScheduleFillPayload): ScheduleRow[] => 
 
 // ---------- итоги: считает документ, DocGrid только рисует ----------
 export const computeItemTotals = (rows: ContractItemRow[]) => ({
-  nomenclatureId: `Количество: ${rows.length}`,
   netWeight: rows.reduce((s, r) => s + (r.netWeight ?? 0), 0),
   amount: rows.reduce((s, r) => s + (r.netWeight ?? 0) * (r.price ?? 0), 0),
 });
 
 export const computeScheduleTotals = (rows: ScheduleRow[]) => ({
-  shipmentDate: `Количество: ${rows.length}`,
   netWeight: rows.reduce((s, r) => s + (r.netWeight ?? 0), 0),
 });
 
@@ -144,7 +142,8 @@ export const makeItemColumns = (opts: {
 {
     field: 'nomenclatureId',
     headerName: 'Номенклатура',
-    minWidth: 260,
+    flex: 3,
+    minWidth: 380,
     editable: opts.editable,
     cellEditor: 'SelectEditor',
     cellEditorPopup: true,                    // как в приёмке
@@ -158,7 +157,8 @@ export const makeItemColumns = (opts: {
   {
     field: 'indicatorId',
     headerName: 'Показатель',
-    width: 140,
+    flex: 1,
+    minWidth: 120,
     editable: opts.editable,
     cellEditor: 'SelectEditor',
     cellEditorPopup: true,
@@ -174,6 +174,8 @@ export const makeItemColumns = (opts: {
   {
     field: 'indicatorValue',
     headerName: 'Значение',
+    type: 'rightAligned',
+    headerClass: 'ag-right-aligned-header',
     width: 140,
     editable: opts.editable,
     cellEditor: 'agNumberCellEditor',
@@ -197,6 +199,8 @@ export const makeItemColumns = (opts: {
   {
     field: 'netWeight',
     headerName: 'Количество, кг',
+    type: 'rightAligned',
+    headerClass: 'ag-right-aligned-header',
     width: 140,
     editable: opts.editable,
     cellEditor: 'agNumberCellEditor',
@@ -206,6 +210,8 @@ export const makeItemColumns = (opts: {
   {
     field: 'price',
     headerName: 'Цена, ₽/кг',
+    type: 'rightAligned',
+    headerClass: 'ag-right-aligned-header',
     width: 130,
     editable: opts.editable,
     cellEditor: 'agNumberCellEditor',
@@ -216,6 +222,8 @@ export const makeItemColumns = (opts: {
     colId: 'amount',
     field: 'amount',
     headerName: 'Стоимость, ₽',
+    type: 'rightAligned',
+    headerClass: 'ag-right-aligned-header',
     width: 140,
     editable: false,
     valueGetter: (p) => p.node?.rowPinned
@@ -242,6 +250,8 @@ export const scheduleColumns: DocColDef<ScheduleRow>[] = [
   {
     field: 'netWeight',
     headerName: 'Вес, кг',
+    type: 'rightAligned',
+    headerClass: 'ag-right-aligned-header',
     width: 130,
     cellEditor: 'agNumberCellEditor',
     cellEditorParams: { precision: 2, step: 0.01 },
