@@ -2,7 +2,7 @@
 import type { DocColDef } from '@/components/doc-grid/types';
 import DateEditor from '@/components/doc-grid/editors/DateEditor.vue';
 import SelectEditor from '@/components/doc-grid/editors/SelectEditor.vue';
-import { parseIsoDate, formatDateShort } from '@/utils/dateFormat';
+import { startOfToday, parseIsoDate, formatDateShort } from '@/utils/dateFormat';
 import { formatTwoDecimal, formatHighPrecision, formatInteger } from '@/utils/numberFormat';
 
 // ---------- идентичность строк ----------
@@ -126,9 +126,19 @@ export const computeItemTotals = (rows: ContractItemRow[]) => ({
   amount: rows.reduce((s, r) => s + (r.netWeight ?? 0) * (r.price ?? 0), 0),
 });
 
-export const computeScheduleTotals = (rows: ScheduleRow[]) => ({
-  netWeight: rows.reduce((s, r) => s + (r.netWeight ?? 0), 0),
-});
+// итог pinned-строки = живой план: только строки с датой отгрузки >= сегодня
+export const computeScheduleTotals = (rows: ScheduleRow[]) => {
+  const today = startOfToday().getTime();
+  let netWeight = 0;
+  for (const r of rows) {
+    if (!r.shipmentDate) continue;                       // null-даты в план не попадают
+    if (parseIsoDate(r.shipmentDate).getTime() < today) continue;
+    const w = Number(r.netWeight ?? 0);
+    if (!Number.isNaN(w)) netWeight += w;
+  }
+  return { netWeight };
+};
+
 
 // NaN-защита итогов — на стороне рендера, как в документе приёмки
 const safeWeight = (v: number | null): string =>
@@ -240,6 +250,12 @@ export const scheduleColumns: DocColDef<ScheduleRow>[] = [
     headerName: 'Дата отгрузки',
     width: 150,
     cellEditor: DateEditor,
+    cellClassRules: {
+      'cell-overdue': (p) => {
+        const iso = p.data?.shipmentDate;
+        return Boolean(iso) && parseIsoDate(iso as string).getTime() < startOfToday().getTime();
+      },
+    },
     valueFormatter: (p) =>
     p.node?.rowPinned
         ? String(p.value ?? '')
@@ -284,3 +300,108 @@ export const shiftScheduleRows = (rows: ScheduleRow[], fromDate: string, days: n
       receiptDate: r.receiptDate ? addIsoDays(r.receiptDate, days) : null,
     };
   });
+
+
+// ---------- факт отгрузки ----------
+export type ShipmentDocRow = {
+  id: number;                      // серверный или временный отрицательный (только для getRowId)
+  docNumber: string;
+  shipmentDate: string | null;
+  plannedReceiptDate: string | null;
+  truckNumber: string | null;
+  truckBrand: string | null;
+  driver: string | null;
+  arrivalDocId: number | null;     // NULL = в пути
+  arrivalNumber: string | null;    // номер приходного документа (показ в списке)
+  totalWeight: number;             // кэш суммы items для списка
+};
+
+export type ShipmentItemRow = {
+  id: number;
+  nomenclatureId: number | null;
+  netWeight: number | null;
+};
+
+export const emptyShipmentRow = (): ShipmentDocRow => ({
+  id: 0, docNumber: '', shipmentDate: null, plannedReceiptDate: null,
+  truckNumber: null, truckBrand: null, driver: null,
+  arrivalDocId: null, arrivalNumber: null, totalWeight: 0,
+});
+
+export const emptyShipmentItemRow = (): ShipmentItemRow => ({
+  id: 0, nomenclatureId: null, netWeight: null,
+});
+
+export const isFilledShipmentItemRow = (r: ShipmentItemRow): boolean =>
+  r.nomenclatureId !== null || (r.netWeight ?? 0) > 0;
+
+// гейт Enter-автодобавления: поверх неполной позиции новую не даём
+export const canAppendShipmentItemRow = (rows: ShipmentItemRow[]): boolean =>
+  rows.every(r => r.nomenclatureId !== null && (r.netWeight ?? 0) > 0);
+
+export const computeShipmentItemTotals = (rows: ShipmentItemRow[]) => {
+  let netWeight = 0;
+  for (const r of rows) {
+    const w = Number(r.netWeight ?? 0);
+    if (!Number.isNaN(w)) netWeight += w;
+  }
+  return { netWeight };
+};
+
+// список документов сортируем по дате отгрузки, null-даты в хвосте — как в графике
+export const sortShipmentRows = (rows: ShipmentDocRow[]): ShipmentDocRow[] =>
+  [...rows].sort((a, b) =>
+    (a.shipmentDate ?? '9999-12-31').localeCompare(b.shipmentDate ?? '9999-12-31'));
+
+// ---------- колонки списка документов (read-only грид, выбор кликом) ----------
+export const makeShipmentColumns = (): DocColDef<ShipmentDocRow>[] => [
+  { field: 'docNumber', headerName: 'ТТН', flex: 2, minWidth: 120, editable: false },
+  { field: 'shipmentDate', headerName: 'Отгрузка', width: 110, type: 'dateColumn', editable: false },
+  { field: 'plannedReceiptDate', headerName: 'План. приход', width: 120, type: 'dateColumn', editable: false },
+  {
+    field: 'totalWeight', headerName: 'Вес, кг', width: 110, editable: false,
+    valueFormatter: (p) => (p.value == null ? '—' : formatTwoDecimal(Number(p.value))),
+  },
+  {
+    headerName: 'Статус', width: 110, editable: false,
+    valueGetter: (p) => (p.data?.arrivalDocId ? 'Поступило' : 'В пути'),
+    cellClassRules: {
+      'pill-received': (p) => Boolean(p.data?.arrivalDocId),
+      'pill-transit': (p) => !p.data?.arrivalDocId,
+    },
+  },
+  { field: 'arrivalNumber', headerName: 'Приход', flex: 1, minWidth: 110, editable: false },
+];
+
+
+// ---------- колонки табличной части (редактируемый грид) ----------
+export const makeShipmentItemColumns = (opts: {
+  nomenclature: () => frontend.IMetaOption[];   // тот же тип, что и в карточке
+  editable: boolean;
+}): DocColDef<ShipmentItemRow>[] => [
+  {
+    field: 'nomenclatureId',
+    headerName: 'Номенклатура',
+    flex: 3,
+    minWidth: 380,
+    editable: opts.editable,
+    cellEditor: 'SelectEditor',                  // строковый ключ — легаси-паттерн
+    cellEditorPopup: true,
+    cellEditorPopupPosition: 'under',
+    cellEditorParams: () => ({ options: opts.nomenclature() }),   // функция, не объект
+    valueFormatter: (p) =>
+      p.node?.rowPinned
+        ? String(p.value ?? '')
+        : opts.nomenclature().find((o) => o.id === p.value)?.name ?? '',
+  },
+  {
+    field: 'netWeight',
+    headerName: 'Вес, кг',
+    width: 130,
+    type: 'rightAligned',
+    editable: opts.editable,
+    cellEditor: 'agNumberCellEditor',
+    cellEditorParams: { precision: 2 },
+    valueFormatter: (p) => (p.value == null ? '' : formatTwoDecimal(Number(p.value))),
+  },
+];

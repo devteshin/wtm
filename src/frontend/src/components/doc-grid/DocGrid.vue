@@ -26,22 +26,15 @@ const props = defineProps<{
   /** начальные строки; дальше массив живёт внутри — наружу через v-model:rows */
   rows?: T[];
   columns: DocColDef<T>[];
-  /** готовая строка итогов: расчёт — на стороне документа */
   totalsRow?: Record<string, unknown> | null;
-  /** фабрика пустой строки — нужна для Enter-автодобавления */
   createRow: () => T;
-  /**
-   * Гейт добавления строк: Enter в последней строке добавляет новую
-   * только при true. Не задан — автодобавление всегда разрешено
-   * (поведение документа приёмки). График передаёт canAppendScheduleRow.
-   */
   canAppend?: (rows: T[]) => boolean;
-  /**
-   * Колбэк «создать справочную позицию» для колонок с SelectEditor
-   * (создание номенклатуры из ячейки). Прокидывается в cellEditorParams
-   * всех select-колонок; редактор вызывает его вместо коммита значения.
-   */
   onCreateOption?: CreateOptionFn;
+  /**
+   * Режим выбора: 'multiple' (по умолчанию) — чекбоксы для тулбара,
+   * 'single' — выбор кликом по строке (мастер-детей: список факта отгрузок).
+   */
+  rowSelection?: 'single' | 'multiple';
 }>();
 
 // runtime-объявление событий; типизация — по одной функции на событие:
@@ -150,6 +143,8 @@ const canEdit = (params: EditableCallbackParams): boolean => {
     : def.editable !== false;
 };
 
+const singleSelection = props.rowSelection === 'single';
+
 const gridOptions: GridOptions = {
   // кастомные cell-редакторы: ключ = строка в cellEditor конфига колонки
   // (легаси для документа приёмки; новые конфиги — прямые ссылки на компоненты)
@@ -171,7 +166,12 @@ const gridOptions: GridOptions = {
   // Enter после ввода уводит фокус вниз по колонке — как в Excel
   enterNavigatesVerticallyAfterEdit: true,
   undoRedoCellEditing: true,
-  rowSelection: { mode: 'multiRow', checkboxes: true, headerCheckbox: true },
+
+  rowSelection: singleSelection
+    ? { mode: 'singleRow' }                                    // выбор кликом по строке
+    : { mode: 'multiRow', checkboxes: true, headerCheckbox: true }, // как было
+  suppressRowClickSelection: !singleSelection,
+
   theme: themeQuartz.withParams({
     cellHorizontalPadding: 8,
     rowHeight: 36,

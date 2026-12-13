@@ -2,8 +2,10 @@
 import {
   emptyItemRow, emptyScheduleRow,
   isScheduleRowFilled, sortScheduleRows,
+  ShipmentDocRow, ShipmentItemRow, isFilledShipmentItemRow,
   type ContractDocData, type ContractItemRow, type ScheduleRow,
 } from './contract.config';
+
 
 export function docToState(doc: frontend.IReceiptContractDoc): {
   header: ContractDocData;
@@ -102,3 +104,52 @@ export function serializeContractState(
 ): string {
   return JSON.stringify(stateToPayload(header, items, schedule));
 }
+
+
+export const shipmentDocToState = (d: frontend.IReceiptShipmentDoc): ShipmentDocRow => ({
+  id: d.id,
+  docNumber: d.doc_number ?? '',
+  shipmentDate: d.shipment_date || null,
+  plannedReceiptDate: d.planned_receipt_date || null,
+  truckNumber: d.truck_number || null,
+  truckBrand: d.truck_brand || null,
+  driver: d.driver || null,
+  arrivalDocId: d.arrival_doc_id || null,
+  arrivalNumber: d.arrival_doc_number || null,
+  totalWeight: Number(d.total_weight ?? 0),
+});
+
+export const shipmentItemToState = (i: frontend.IReceiptShipmentItem): ShipmentItemRow => ({
+  id: i.id,
+  nomenclatureId: i.contract_nomenclature_id || null,
+  netWeight: i.net_weight ?? null,
+});
+
+export const shipmentStateToPayload = (
+  h: ShipmentDocRow,
+  items: ShipmentItemRow[],
+  contractDocId: number,
+): frontend.IReceiptShipmentSavePayload => ({
+  contract_doc_id: contractDocId,
+  doc_id: h.id > 0 ? h.id : 0,               // 0 = новый документ
+  doc_number: h.docNumber.trim(),
+  shipment_date: h.shipmentDate || null,
+  planned_receipt_date: h.plannedReceiptDate || null,
+  truck_number: h.truckNumber || null,
+  truck_brand: h.truckBrand || null,
+  driver: h.driver || null,
+  items: items.map(r => ({
+    contract_nomenclature_id: r.nomenclatureId ?? 0,
+    net_weight: r.netWeight ?? 0,
+  })),
+});
+
+// dirty-снимок факт-документа: пустые добавленные строки снимок не портят
+export const serializeShipmentState = (
+  h: ShipmentDocRow | null,
+  items: ShipmentItemRow[],
+): string =>
+  JSON.stringify({
+    header: h ? { ...h } : null,
+    items: items.filter(isFilledShipmentItemRow),
+  });

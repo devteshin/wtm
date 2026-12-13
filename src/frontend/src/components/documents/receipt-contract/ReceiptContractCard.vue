@@ -92,6 +92,13 @@
       </div>
     </section>
 
+    <ReceiptShipmentFact
+      :contract-doc-id="loadedDoc?.id ?? 0"
+      :initial-shipments="loadedDoc?.shipments ?? []"
+      :nomenclature="() => meta?.contract_nomenclature_list ?? []"
+      :editable="editable"
+      @changed="onFactChanged" />
+
     <!-- мастер заполнения и сдвига: ScheduleFillPanel — следующий файл, контракт ниже -->
      <ScheduleFillPanel v-model:open="fillOpen"
                        :items="items" :schedule="schedule"
@@ -129,6 +136,7 @@ import {
 } from './receipt-contract.mapping';
 import { formatTwoDecimal, formatInteger, formatHighPrecision } from '@/utils/numberFormat';
 import ScheduleFillPanel from './fill/ScheduleFillPanel.vue';
+import ReceiptShipmentFact from './ReceiptShipmentFact.vue';
 
 const appStore = useApplicationStore();
 const api = appStore.api;
@@ -437,6 +445,13 @@ const removeDoc = async (): Promise<void> => {
   }
 };
 
+// ---------- реакция на факт отгрузки ----------
+// Пока факт живёт в собственном компоненте, карточке от него ничего не нужно.
+// Якорь для будущего KPI «Получено, кг» / «В пути, кг» в шапке: компонент
+// сообщает о сохранении/удалении отгрузки — здесь пересчитать KPI.
+const onFactChanged = (): void => {
+  // placeholder: KPI факта появится следующей итерацией
+};
 
 
 const revert = (): void => {

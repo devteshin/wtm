@@ -1163,6 +1163,22 @@ class ClientAPI {
         });
     }
 
+    async saveReceiptShipmentDoc(payload: frontend.IReceiptShipmentSavePayload)
+    : Promise<frontend.IReceiptShipmentSaveResult> {
+    return await this.request<frontend.IReceiptShipmentSaveResult>(`${BASE_URL}/receipt/shipment/save`, {
+        method: "POST",
+        body: JSON.stringify(payload),
+        });
+    }
+
+    async deleteReceiptShipmentDoc(params: { doc_id: number })
+    : Promise<frontend.IReceiptShipmentDeleteResult> {
+    return await this.request<frontend.IReceiptShipmentDeleteResult>(`${BASE_URL}/receipt/shipment/delete`, {
+        method: "POST",
+        body: JSON.stringify(params),
+        });
+    }
+
 
 }
 

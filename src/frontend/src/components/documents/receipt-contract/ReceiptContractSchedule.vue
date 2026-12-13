@@ -277,6 +277,8 @@ onMounted(load);
   text-align: center;
 }
 
+.cell-overdue { color: var(--el-color-danger); }
+
 @media (max-width: 720px) {
   .schedule-card { flex-direction: column; align-items: stretch; }
   .sc-weight, .sc-date-col { align-items: flex-start; }
