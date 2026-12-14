@@ -31,9 +31,9 @@
         <template v-if="shipmentHeader">
           <div class="fact-head">
             <div class="fact-field">
-              <span class="field-label">ТТН</span>
+              <span class="field-label">Номер</span>
               <el-input v-model="shipmentHeader.docNumber" :disabled="shipmentLocked"
-                        placeholder="Номер ТТН" />
+                        placeholder="Номер" />
             </div>
             <div class="fact-field">
               <span class="field-label">Дата отгрузки</span>
@@ -50,19 +50,25 @@
             <div class="fact-field">
               <span class="field-label">Автомобиль</span>
               <el-input v-model="shipmentHeader.truckNumber" :disabled="shipmentLocked"
-                        placeholder="А171РО/18" />
+                        placeholder="Гос.номер автомобиля" />
             </div>
             <div class="fact-field">
               <span class="field-label">Марка</span>
               <el-input v-model="shipmentHeader.truckBrand" :disabled="shipmentLocked"
-                        placeholder="Вольво" />
+                        placeholder="Марка автомобиля" />
             </div>
             <div class="fact-field">
               <span class="field-label">Водитель</span>
               <el-input v-model="shipmentHeader.driver" :disabled="shipmentLocked" />
             </div>
           </div>
-
+          <div class="fact-grid-head">
+            <span class="fact-grid-caption">Позиции отгрузки</span>
+            <DocTableToolbar v-if="canEditItems"
+                            :selected-count="shipmentItemsGridRef?.selectedCount ?? 0"
+                            @add-rows="addShipmentItems" @add-row="addShipmentItem"
+                            @remove-selected="removeShipmentItems" @fill-down="fillDownShipmentItems" />
+          </div>
           <div class="fact-grid-box">
             <DocGrid ref="shipmentItemsGridRef" v-model:rows="shipmentItems"
                      :columns="shipmentItemColumns" :totals-row="shipmentItemsTotalsRow"
@@ -104,6 +110,7 @@ import {
 } from './receipt-contract.mapping';
 import { formatTwoDecimal } from '@/utils/numberFormat';
 import { parseIsoDate, startOfToday } from '@/utils/dateFormat';
+import DocTableToolbar from '@/components/doc-grid/DocTableToolbar.vue';
 
 // SelectEditor — тот же, что в карточке (путь как в contract.config.ts)
 import SelectEditor from '@/components/doc-grid/editors/SelectEditor.vue';
@@ -124,6 +131,8 @@ const props = withDefaults(
 const emit = defineEmits<{
   (e: 'changed'): void;   // сохранение/удаление факта — карточка может среагировать (KPI и т.п.)
 }>();
+
+const canEditItems = computed(() => props.editable && !shipmentLocked.value);
 
 // ---------- форматтеры (локальный реестр, как в портфеле) ----------
 const formatters: Record<string, (v: unknown) => string> = {
@@ -289,6 +298,7 @@ const saveShipment = async (): Promise<void> => {
   savingShipment.value = true;
   try {
     const payload = shipmentStateToPayload(h, filled, props.contractDocId);
+    console.log('payload', payload);
     const result = await api.saveReceiptContractShipmentDoc(payload);
     const newId = result.doc_id;
     const oldId = h.id;
@@ -354,6 +364,36 @@ const revertShipment = (): void => {
   recomputeShipmentItems();
 };
 
+const addShipmentItem = (): void => {
+  if (!canEditItems.value) return;
+  shipmentItemsGridRef.value?.appendRows([emptyShipmentItemRow()]);
+  void nextTick(() =>
+    shipmentItemsGridRef.value?.focusCell(shipmentItems.value.length - 1, 'nomenclatureId', true));
+};
+
+const addShipmentItems = (count = 1): void => {
+  if (!canEditItems.value) return;
+  shipmentItemsGridRef.value?.appendRows(Array.from({ length: count }, () => emptyShipmentItemRow()));
+  void nextTick(() =>
+    shipmentItemsGridRef.value?.focusCell(shipmentItems.value.length - 1, 'nomenclatureId', true));
+};
+
+const removeShipmentItems = async (): Promise<void> => {
+  if (!canEditItems.value) return;
+  if (!(await confirmRemove('Удалить выбранные позиции отгрузки?'))) return;
+  shipmentItemsGridRef.value?.removeSelectedRows();
+};
+
+const fillDownShipmentItems = (): void => {
+  if (!canEditItems.value) return;
+  if (!shipmentItemsGridRef.value?.fillDown()) {
+    ElMessage.info('Сначала отредактируйте ячейку — она станет источником');
+  }
+};
+
+watch(shipmentItems, recomputeShipmentItems);
+
+
 // подстраховка от ухода с грязным документом: подсказка, не блокировка
 // (грид-выбор уже гейтится confirm'ом; здесь — на случай закрытия вкладки,
 //  если в карточке появится beforeunload-механизм, подключить сюда)
@@ -380,39 +420,45 @@ const revertShipment = (): void => {
   white-space: nowrap;
 }
 
-.fact-layout { display: flex; gap: 16px; align-items: stretch; }
+.fact-layout {
+  display: flex;
+  flex-direction: column;      /* список над панелью, обе на всю ширину */
+  gap: 16px;
+}
+
 .fact-list {
-  flex: 1 1 auto;
-  min-width: 0;
-  height: 320px;
+  height: 240px;               /* компактно: 6–7 строк видно без скролла */
   display: flex;
   flex-direction: column;
+  min-width: 0;
 }
+
 .fact-detail {
-  flex: 0 0 480px;
+  flex: 1 1 auto;
+  min-width: 0;
   display: flex;
   flex-direction: column;
   gap: 12px;
-  min-width: 0;
 }
 
-.fact-head { display: flex; flex-wrap: wrap; gap: 12px 16px; }
-.fact-field { display: flex; flex-direction: column; gap: 4px; flex: 1; min-width: 130px; }
+/* шапка документа: сетка 3×2 вместо squeeze-флекса */
+.fact-head {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) minmax(0, 1fr);
+  gap: 12px 16px;
+}
+.fact-field { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+
 .field-label { font-size: 13px; color: var(--el-text-color-secondary); }
 
 .fact-grid-box {
-  flex: 1;
-  min-height: 180px;
+  height: 280px;               /* точная высота — как .grid-box в карточке */
   display: flex;
   flex-direction: column;
 }
 
-.fact-actions { display: flex; align-items: center; gap: 8px; margin-top: auto; }
-.locked-note {
-  font-size: 13px;
-  color: var(--el-text-color-secondary);
-  margin-right: auto;
-}
+.fact-actions { display: flex; align-items: center; gap: 8px; }
+.locked-note { font-size: 13px; color: var(--el-text-color-secondary); margin-right: auto; }
 
 /* статус-подсветка в списке документов (cellClassRules из makeShipmentColumns) */
 .fact-list :deep(.pill-received) { color: var(--el-color-success); font-weight: 600; }
@@ -425,8 +471,7 @@ const revertShipment = (): void => {
 }
 
 @media (max-width: 1200px) {
-  .fact-layout { flex-direction: column; }
-  .fact-detail { flex: 1 1 auto; }
-  .fact-list { height: 240px; }
+  .fact-head { grid-template-columns: minmax(0, 1fr); }
 }
+
 </style>

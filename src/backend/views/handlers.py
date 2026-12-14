@@ -412,8 +412,7 @@ async def save_receipt_contract_shipment_doc_handler(request: Request):
     except Exception:
         return await jsonify({"detail": "Некорректный JSON"}, request, status=400)
 
-    missing = [k for k in ("doc_number", "doc_date", "supplier_id", "manufacturer_id",
-                        "status_id", "doc_items", "schedule") if k not in payload]
+    missing = [k for k in ("doc_number", "shipment_date", "contract_doc_id", "items") if k not in payload]
     if missing:
         return await jsonify({"detail": f"Отсутствуют поля: {', '.join(missing)}"}, request, status=400)
 

@@ -355,7 +355,7 @@ export const sortShipmentRows = (rows: ShipmentDocRow[]): ShipmentDocRow[] =>
 
 // ---------- колонки списка документов (read-only грид, выбор кликом) ----------
 export const makeShipmentColumns = (): DocColDef<ShipmentDocRow>[] => [
-  { field: 'docNumber', headerName: 'ТТН', flex: 2, minWidth: 120, editable: false },
+  { field: 'docNumber', headerName: 'Номер', flex: 2, minWidth: 120, editable: false },
   { field: 'shipmentDate', headerName: 'Отгрузка', width: 110, type: 'dateColumn', editable: false },
   { field: 'plannedReceiptDate', headerName: 'План. приход', width: 120, type: 'dateColumn', editable: false },
   {
