@@ -405,7 +405,7 @@ async def create_receipt_contract_nomenclature_handler(request: Request):
     return await jsonify(data, request)
 
 # POST /api/receipt/shipment/save
-async def save_receipt_contract_shipment_doc_nandler(request: Request):
+async def save_receipt_contract_shipment_doc_handler(request: Request):
 
     try:
         payload = await request.json()
