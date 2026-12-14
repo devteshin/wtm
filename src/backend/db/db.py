@@ -788,6 +788,92 @@ async def create_receipt_contract_nomenclature(conn: Connection, name: str):
             raise
     return {"id": nomenclature_id, "name": name}
 
+async def save_receipt_contract_shipment_doc(conn, payload: dict) -> dict:
+    doc_id = payload.get("doc_id") or 0
+    contract_doc_id = payload["contract_doc_id"]
+
+    async with conn.cursor() as cur:
+        try:
+            await conn.begin()
+
+            if not doc_id:  # новый документ
+                await cur.execute(
+                    """
+                    INSERT INTO receipt_contract_shipment_doc
+                        (contract_doc_id, doc_number, shipment_date, planned_receipt_date,
+                         truck_number, truck_brand, driver)
+                    VALUES (%s, %s, %s, %s, %s, %s, %s)
+                    """,
+                    (contract_doc_id, payload["doc_number"], payload["shipment_date"],
+                     payload["planned_receipt_date"], payload["truck_number"],
+                     payload["truck_brand"], payload["driver"]),
+                )
+                doc_id = cur.lastrowid
+            else:
+                # блокируем строку: защита от 404 и от параллельного апдейта того же дока
+                await cur.execute(
+                    """SELECT id FROM receipt_contract_shipment_doc
+                       WHERE id = %s AND contract_doc_id = %s FOR UPDATE""",
+                    (doc_id, contract_doc_id),
+                )
+                if not await cur.fetchone():
+                    await conn.rollback()
+                    raise LookupError(f"Отгрузка id={doc_id} не найдена")
+
+                await cur.execute(
+                    """
+                    UPDATE receipt_contract_shipment_doc
+                    SET doc_number = %s,
+                        shipment_date = %s,
+                        planned_receipt_date = %s,
+                        truck_number = %s,
+                        truck_brand = %s,
+                        driver = %s
+                    WHERE id = %s AND contract_doc_id = %s
+                    """,
+                    (payload["doc_number"], payload["shipment_date"],
+                     payload["planned_receipt_date"], payload["truck_number"],
+                     payload["truck_brand"], payload["driver"],
+                     doc_id, contract_doc_id),
+                )
+
+            # полная замена табличной части (Вариант А)
+            await cur.execute(
+                "DELETE FROM receipt_contract_shipment_items WHERE doc_id = %(doc_id)s",
+                {"doc_id": doc_id},
+            )
+            q_insert_items = """
+                INSERT INTO receipt_contract_shipment_items
+                    (doc_id, contract_nomenclature_id, net_weight)
+                VALUES (%s, %s, %s)
+            """
+            values = [(doc_id, it["contract_nomenclature_id"], it["net_weight"])
+                      for it in payload["items"]]
+            await cur.executemany(q_insert_items, values)
+
+            await conn.commit()
+
+        except IntegrityError as e:
+            await conn.rollback()
+            if e.args[0] == DUP_ENTRY:
+                raise DocumentExistsError(
+                    f"Отгрузка по ТТН №{payload['doc_number']} уже существует.")
+            raise
+        except Exception:
+            await conn.rollback()
+            raise
+
+    return {"doc_id": doc_id}
+
+async def delete_receipt_contract_shipment_doc(conn: Connection, doc_id: int):
+    async with conn.cursor() as cur:
+        await cur.execute(
+            "delete from receipt_contract_shipment_doc where id = %(doc_id)s",
+            {"doc_id": doc_id},
+        )
+        await conn.commit()
+
+
 
 async def select_measurements_last(conn: Connection):
     q = """

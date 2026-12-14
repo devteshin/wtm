@@ -14,7 +14,8 @@ from db import (check_user, select_task, select_tasks, change_password, select_m
                 fetch_measurement_kind, fetch_sample_kind, select_processing_scheme_measurements, select_processing_schemes,
                 select_scada_test_data,
                 select_receipt_meta, select_receipt_docs, upsert_receipt_doc,
-                select_receipt_contract_meta, select_receipt_contract_doc, select_receipt_contract_briefs, select_receipt_contract_schedule, upsert_receipt_contract_doc, create_receipt_contract_nomenclature, delete_receipt_contract_doc
+                select_receipt_contract_meta, select_receipt_contract_doc, select_receipt_contract_briefs, select_receipt_contract_schedule, upsert_receipt_contract_doc, create_receipt_contract_nomenclature, delete_receipt_contract_doc,
+                save_receipt_contract_shipment_doc, delete_receipt_contract_shipment_doc
                 )
 
 from utils import jsonify
@@ -402,7 +403,50 @@ async def create_receipt_contract_nomenclature_handler(request: Request):
         data = await create_receipt_contract_nomenclature(conn, name)
 
     return await jsonify(data, request)
+
+# POST /api/receipt/shipment/save
+async def save_receipt_contract_shipment_doc_nandler(request: Request):
+
+    try:
+        payload = await request.json()
+    except Exception:
+        return await jsonify({"detail": "Некорректный JSON"}, request, status=400)
+
+    missing = [k for k in ("doc_number", "doc_date", "supplier_id", "manufacturer_id",
+                        "status_id", "doc_items", "schedule") if k not in payload]
+    if missing:
+        return await jsonify({"detail": f"Отсутствуют поля: {', '.join(missing)}"}, request, status=400)
+
+    try:
+        async with request.app["db"].acquire() as conn:
+            result = await save_receipt_contract_shipment_doc(conn, payload)
+    except DocumentExistsError as e:
+        return await jsonify({"detail": str(e)}, request, status=409)
     
+    return await jsonify(result, request)
+
+# POST /api/receipt/shipment/delete
+async def delete_receipt_contract_shipment_doc_handler(request: Request):
+    try:
+        body = await request.json()
+    except Exception:
+        return await jsonify({"detail": "Ожидался JSON"}, request, status=400)
+
+    doc_id_raw = body.get("doc_id")
+    if not isinstance(doc_id_raw, int) or doc_id_raw <= 0:
+        return await jsonify({"detail": "doc_id обязателен и должен быть больше нуля"}, request, status=400)
+
+    try:
+        async with request.app["db"].acquire() as conn:
+            await delete_receipt_contract_shipment_doc(conn, doc_id_raw)
+    except Exception as e:
+        return await jsonify({"detail": str(e)}, request, status=500)
+
+    return await jsonify({"ok": True}, request)
+
+
+
+
 async def get_measurements_last(request: Request):
     async with request.app["db"].acquire() as conn:
         rows = await select_measurements_last(conn)

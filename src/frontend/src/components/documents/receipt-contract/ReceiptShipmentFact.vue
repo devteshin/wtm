@@ -289,7 +289,7 @@ const saveShipment = async (): Promise<void> => {
   savingShipment.value = true;
   try {
     const payload = shipmentStateToPayload(h, filled, props.contractDocId);
-    const result = await api.saveReceiptShipmentDoc(payload);
+    const result = await api.saveReceiptContractShipmentDoc(payload);
     const newId = result.doc_id;
     const oldId = h.id;
 
@@ -328,7 +328,7 @@ const removeShipmentDoc = async (): Promise<void> => {
   try {
     // временный (несохранённый) документ удаляем локально, без API
     if (h.id > 0) {
-      await api.deleteReceiptShipmentDoc({ doc_id: h.id });
+      await api.deleteReceiptContractShipmentDoc({ doc_id: h.id });
     }
     shipments.value = sortShipmentRows(shipments.value.filter(r => r.id !== h.id));
     shipmentItemsById.value.delete(h.id);
