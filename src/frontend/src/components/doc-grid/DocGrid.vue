@@ -3,7 +3,7 @@
   <div ref="wrapRef" class="grid-wrap" :class="{ 'is-focused': gridFocused }">
     <AgGridVue :grid-options="gridOptions" class="grid-fill" />
     <!-- маркер fill handle: у последней отредактированной ячейки -->
-    <div v-if="handleVisible" class="fill-handle" :style="handleStyle"
+    <div v-if="!readonly && handleVisible" class="fill-handle" :style="handleStyle"
          @mousedown.prevent="handleProps.onMouseDown" />
   </div>
 </template>
@@ -35,6 +35,7 @@ const props = defineProps<{
    * 'single' — выбор кликом по строке (мастер-детей: список факта отгрузок).
    */
   rowSelection?: 'single' | 'multiple';
+  readonly?: boolean;
 }>();
 
 // runtime-объявление событий; типизация — по одной функции на событие:
@@ -146,6 +147,9 @@ const canEdit = (params: EditableCallbackParams): boolean => {
 const singleSelection = props.rowSelection === 'single';
 
 const gridOptions: GridOptions = {
+  // read-only: ячейки не фокусируются и не редактируются; выбор строки кликом не трогаем
+  suppressCellFocus: props.readonly,
+
   // кастомные cell-редакторы: ключ = строка в cellEditor конфига колонки
   // (легаси для документа приёмки; новые конфиги — прямые ссылки на компоненты)
   components: {

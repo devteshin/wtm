@@ -13,8 +13,8 @@ from db import (check_user, select_task, select_tasks, change_password, select_m
                 insert_measurement_data, update_measurement_data, delete_measurement_data_value, upsert_measurement_data_value, delete_measurement_data,
                 fetch_measurement_kind, fetch_sample_kind, select_processing_scheme_measurements, select_processing_schemes,
                 select_scada_test_data,
-                select_receipt_meta, select_receipt_docs, upsert_receipt_doc,
-                select_receipt_contract_meta, select_receipt_contract_doc, select_receipt_contract_briefs, select_receipt_contract_schedule, upsert_receipt_contract_doc, create_receipt_contract_nomenclature, delete_receipt_contract_doc,
+                select_receipt_meta, select_receipt_docs, save_receipt_doc,
+                select_receipt_contract_meta, select_receipt_contract_doc, select_receipt_contract_briefs, select_receipt_contract_schedule, save_receipt_contract_doc, create_receipt_contract_nomenclature, delete_receipt_contract_doc,
                 save_receipt_contract_shipment_doc, delete_receipt_contract_shipment_doc
                 )
 
@@ -288,11 +288,11 @@ async def get_receipt_docs(request: Request):
 
 
 # POST /api/receipt/save
-async def save_receipt_doc(request: Request):
+async def save_receipt_doc_handler(request: Request):
     payload = await request.json()
     try:
         async with request.app["db"].acquire() as conn:
-            result = await upsert_receipt_doc(conn, payload)
+            result = await save_receipt_doc(conn, payload)
     except DocumentExistsError as e:
         raise HTTPConflict(text=json.dumps({"detail": str(e)}), content_type="application/json")
     except ItemsConsumptionError as e:
@@ -354,7 +354,7 @@ async def get_receipt_contract_schedule(request: Request):
 
 
 # POST /api/receipt/contract/save
-async def save_receipt_contract_doc(request: Request):
+async def save_receipt_contract_doc_handler(request: Request):
 
     try:
         payload = await request.json()
@@ -368,7 +368,7 @@ async def save_receipt_contract_doc(request: Request):
 
     try:
         async with request.app["db"].acquire() as conn:
-            result = await upsert_receipt_contract_doc(conn, payload)
+            result = await save_receipt_contract_doc(conn, payload)
     except DocumentExistsError as e:
         return await jsonify({"detail": str(e)}, request, status=409)
     

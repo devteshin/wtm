@@ -501,7 +501,7 @@ async def select_receipt_docs(conn: Connection, doc_id: int | None, doc_number: 
         result["docs"] = docs
     return result
 
-async def upsert_receipt_doc(conn, payload: dict) -> dict:
+async def save_receipt_doc(conn, payload: dict) -> dict:
     doc_id = payload.get("doc_id") or 0
 
     doc_number_exists = await check_doc_number_arrival(conn, doc_id, payload["doc_number"])
@@ -723,7 +723,7 @@ async def select_receipt_contract_schedule(conn: Connection):
         schedule = await cur.fetchall()
     return { "entries": schedule}
 
-async def upsert_receipt_contract_doc(conn, payload: dict) -> dict:
+async def save_receipt_contract_doc(conn, payload: dict) -> dict:
     doc_id = payload.get("id") or 0
 
     doc_number_exists = await check_doc_number_receipt_contract(conn, doc_id, payload["doc_number"], payload["doc_date"], payload["supplier_id"])
@@ -1496,9 +1496,6 @@ async def update_operation(conn: Connection, stock_id: int, operation_id: int, o
                 q_insert_executors = "INSERT INTO operation_executors (operation_id, executor_id) VALUES (%s, %s)"
                 values = [(new_operation_id, eid) for eid in executors_id]
                 await cur.executemany(q_insert_executors, values)
-
-            #if task_id:
-                #await cur.callproc("app_upsert_task_doc", [task_id, operation_id, stock_id])
 
         except Exception as e:
             await conn.rollback()

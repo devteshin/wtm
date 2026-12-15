@@ -23,7 +23,8 @@
       <div class="fact-list">
         <DocGrid ref="shipmentGridRef" v-model:rows="shipments" :columns="shipmentColumns"
                 :create-row="emptyShipmentRow" :can-append="() => false"
-                row-selection="single" @selection-changed="onShipmentSelectionChanged" />
+                row-selection="single" readonly
+                @selection-changed="onShipmentSelectionChanged" />
       </div>
 
       <!-- выбранный документ -->
