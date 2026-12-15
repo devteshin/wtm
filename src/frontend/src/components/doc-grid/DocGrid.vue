@@ -168,10 +168,9 @@ const gridOptions: GridOptions = {
   undoRedoCellEditing: true,
 
   rowSelection: singleSelection
-    ? { mode: 'singleRow' }                                    // выбор кликом по строке
+    ? { mode: 'singleRow', checkboxes: false, enableClickSelection: true }                                    // выбор кликом по строке
     : { mode: 'multiRow', checkboxes: true, headerCheckbox: true }, // как было
-  suppressRowClickSelection: !singleSelection,
-
+  
   theme: themeQuartz.withParams({
     cellHorizontalPadding: 8,
     rowHeight: 36,

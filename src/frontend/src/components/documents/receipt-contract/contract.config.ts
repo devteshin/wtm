@@ -329,7 +329,7 @@ export const emptyShipmentRow = (): ShipmentDocRow => ({
 });
 
 export const emptyShipmentItemRow = (): ShipmentItemRow => ({
-  id: 0, nomenclatureId: null, netWeight: null,
+  id: nextTempId(), nomenclatureId: null, netWeight: null,
 });
 
 export const isFilledShipmentItemRow = (r: ShipmentItemRow): boolean =>

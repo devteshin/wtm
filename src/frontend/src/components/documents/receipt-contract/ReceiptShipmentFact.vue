@@ -114,6 +114,7 @@ import DocTableToolbar from '@/components/doc-grid/DocTableToolbar.vue';
 
 // SelectEditor — тот же, что в карточке (путь как в contract.config.ts)
 import SelectEditor from '@/components/doc-grid/editors/SelectEditor.vue';
+import { CellValueChangedEvent } from 'ag-grid-community';
 
 const appStore = useApplicationStore();
 const api = appStore.api;
@@ -253,19 +254,24 @@ const recomputeShipmentItems = (): void => {
   if (!h) return;
   const idx = shipments.value.findIndex(r => r.id === h.id);
   if (idx >= 0) {
-    shipments.value[idx] = { ...shipments.value[idx], totalWeight: shipmentItemsTotalsRow.value.netWeight };
+    shipments.value = shipments.value.map((r, i) =>
+      (i === idx ? { ...r, totalWeight: shipmentItemsTotalsRow.value.netWeight } : r));
   }
 };
 
-const onShipmentItemCellChanged = (): void => recomputeShipmentItems();
+const onShipmentItemCellChanged = (e: CellValueChangedEvent): void => {
+  const idx = shipmentItems.value.findIndex(r => r.id === e.data?.id);
+  if (idx >= 0) shipmentItems.value[idx] = e.data;   // линкуем: массив = данные узла
+  recomputeShipmentItems();
+};
 
-// шапка: каждое поле расходится в строку списка (отображение ТТН/дат/статуса)
+
 watch(shipmentHeader, () => {
   const h = shipmentHeader.value;
   if (!h) return;
   const idx = shipments.value.findIndex(r => r.id === h.id);
-  if (idx >= 0) shipments.value[idx] = { ...h };
-}, { deep: true });
+  if (idx >= 0) shipments.value = shipments.value.map((r, i) => (i === idx ? { ...h } : r));
+});
 
 // ---------- добавление / сохранение / удаление / отмена ----------
 const addShipmentDoc = (): void => {
@@ -283,6 +289,7 @@ const addShipmentDoc = (): void => {
 };
 
 const saveShipment = async (): Promise<void> => {
+  shipmentItemsGridRef.value?.getApi()?.stopEditing();
   const h = shipmentHeader.value;
   if (!h || shipmentLocked.value || !props.contractDocId) return;
   if (!h.docNumber.trim()) { ElMessage.error('Укажите номер ТТН'); return; }
@@ -298,7 +305,6 @@ const saveShipment = async (): Promise<void> => {
   savingShipment.value = true;
   try {
     const payload = shipmentStateToPayload(h, filled, props.contractDocId);
-    console.log('payload', payload);
     const result = await api.saveReceiptContractShipmentDoc(payload);
     const newId = result.doc_id;
     const oldId = h.id;

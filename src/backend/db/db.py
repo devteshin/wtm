@@ -621,6 +621,38 @@ async def select_receipt_contract_doc(conn: Connection, doc_id: int):
         WHERE doc_id = %(doc_id)s
     """
 
+    q_shipment_doc = """
+        SELECT
+            d.id,
+            d.contract_doc_id,
+            d.doc_number,
+            d.shipment_date,
+            d.planned_receipt_date,
+            d.actual_receipt_date,
+            d.truck_number,
+            d.truck_brand,
+            d.driver,
+            d.arrival_doc_id,
+            d.arrival_doc_number,
+            COALESCE(i.total_net_weight, 0) AS total_weight
+        FROM receipt_contract_shipment_doc d
+        LEFT JOIN (
+            SELECT doc_id, SUM(net_weight) AS total_net_weight
+            FROM receipt_contract_shipment_items
+            GROUP BY doc_id
+        ) i ON i.doc_id = d.id
+        WHERE d.contract_doc_id = %(doc_id)s
+        ORDER BY d.shipment_date, d.id
+    """
+
+    q_shipment_items = """
+        SELECT si.doc_id, si.id, si.contract_nomenclature_id, si.net_weight
+        FROM receipt_contract_shipment_items si
+        JOIN receipt_contract_shipment_doc d ON d.id = si.doc_id
+        WHERE d.contract_doc_id = %(doc_id)s
+        ORDER BY si.doc_id, si.id
+    """
+
     async with conn.cursor() as cur:
         await cur.execute(q_doc, {"doc_id": doc_id})
         doc = await cur.fetchone()
@@ -630,6 +662,20 @@ async def select_receipt_contract_doc(conn: Connection, doc_id: int):
             doc["doc_items"] = doc_items
             await cur.execute(q_schedule, {"doc_id": doc_id})
             schedule = await cur.fetchall()
+
+            await cur.execute(q_shipment_doc, {"doc_id": doc_id})
+            shipments = await cur.fetchall()
+
+            await cur.execute(q_shipment_items, {"doc_id": doc_id})
+            items_by_doc: dict[int, list[dict]] = {}
+            for it in await cur.fetchall():
+                items_by_doc.setdefault(it["doc_id"], []).append(it)
+
+            for s in shipments:
+                s["items"] = items_by_doc.get(s["id"], [])
+
+            doc["shipments"] = shipments
+
             doc["schedule"] = schedule
     return doc
 
