@@ -189,7 +189,11 @@ const factInTransitWeight = computed(() =>
 const initFromProps = (): void => {
   shipments.value = sortShipmentRows(props.initialShipments.map(shipmentDocToState));
   shipmentItemsById.value = new Map(
-    props.initialShipments.map(s => [s.id, s.items.map(shipmentItemToState)]));
+    props.initialShipments.map(s => [
+      s.id, 
+      [...s.items].sort((a, b) => a.id - b.id).map(shipmentItemToState),
+    ])
+  );
   shipmentHeader.value = null;
   shipmentItems.value = [];
   shipmentPristine.value = null;
