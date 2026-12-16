@@ -1,4 +1,4 @@
-<!-- src/components/ReceiptContracts.vue -->
+<!-- src/components/documents/receipt-contract/ReceiptContracts.vue -->
 <template>
   <div class="contracts-page" :class="`page-${view}`">
     <nav class="screen-tabs">
@@ -10,9 +10,25 @@
 
     <!-- v-if, а не v-show: экраны пересоздаются, портфель и график
          после возврата видят свежий список (в т.ч. новые контракты) -->
-    <ReceiptContractPortfolio v-if="view === 'portfolio'" @open="openPassport" />
-    <ReceiptContractCard v-else-if="view === 'card'" :doc-id="cardDocId"  @saved="onSaved"  @deleted="onDeleted"/>
-    <ReceiptContractSchedule v-else />
+<ReceiptContractPortfolio v-if="view === 'portfolio'" @open="openPassport" />
+<ReceiptContractSchedule v-else-if="view === 'schedule'" />
+
+    <!-- карточка на v-show: состояние переживает открытие отгрузки;
+        документ — оверлей того же вида экрана -->
+    <ReceiptContractCard
+      ref="cardRef"
+      v-show="view === 'card' && !shipmentDocOpen"
+      :doc-id="cardDocId"
+      @saved="onSaved" @deleted="onDeleted"
+      @open-shipment-document="openShipmentDocument"
+      @open-new-shipment-document="openNewShipmentDoc" />
+
+      <div v-if="view === 'card' && shipmentDocOpen" class="shipment-doc-layer">
+        <ContractShipmentDoc :key="shipmentDocId"
+          :contract-doc-id="cardDocId" :doc-id="shipmentDocId"
+          @saved="onShipmentDocSaved" @close="shipmentDocOpen = false" />
+      </div>
+
   </div>
 </template>
 
@@ -21,6 +37,7 @@ import { ref } from 'vue';
 import ReceiptContractPortfolio from '@/components/documents/receipt-contract/ReceiptContractPortfolio.vue';
 import ReceiptContractCard from '@/components/documents/receipt-contract/ReceiptContractCard.vue';
 import ReceiptContractSchedule from '@/components/documents/receipt-contract/ReceiptContractSchedule.vue';
+import ContractShipmentDoc from '@/components/documents/contract-shipment/ContractShipmentDoc.vue';
 
 type ScreenView = 'portfolio' | 'card' | 'schedule';
 
@@ -32,6 +49,7 @@ const tabs: Array<{ id: ScreenView; num: string; label: string }> = [
 
 const view = ref<ScreenView>('portfolio');
 const cardDocId = ref(0);
+const cardRef = ref<InstanceType<typeof ReceiptContractCard> | null>(null);
 
 const onSaved = (docId: number): void => { cardDocId.value = docId; };
 
@@ -52,6 +70,27 @@ const switchTo = (id: ScreenView): void => {
   if (id === 'card' && view.value !== 'card') cardDocId.value = 0;
   view.value = id;
 };
+
+// ---------- документ фактической отгрузки ----------
+const shipmentDocOpen = ref(false);
+const shipmentDocId = ref(0);
+
+const openShipmentDocument = (id: number): void => {
+  shipmentDocId.value = id;
+  shipmentDocOpen.value = true;
+};
+
+const openNewShipmentDoc = (): void => {
+  shipmentDocId.value = 0;
+  shipmentDocOpen.value = true;
+};
+
+// отгрузка сохранена: перечитываем контракт, пока карточка скрыта, —
+// к возврату список отгрузок и сводки уже свежие
+const onShipmentDocSaved = (): void => {
+  void cardRef.value?.reload();
+};
+
 </script>
 
 <style scoped>
@@ -65,7 +104,20 @@ const switchTo = (id: ScreenView): void => {
 }
 
 .page-portfolio, .page-schedule { max-width: 1080px; }
-.page-card { max-width: 1440px; }
+.page-card {
+  max-width: 1440px;
+  flex: 1 1 auto;    /* обёртка — flex-контейнер */
+  height: 100%;      /* обёртка — обычный блок с высотой */
+  min-height: 0;
+  overflow-y: auto;  /* сама карточка длиннее вьюпорта — скроллится внутри */
+}
+
+.shipment-doc-layer {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;   /* столбец: ширина flex-item растягивается на всю строку */
+}
 
 .screen-tabs { display: flex; flex-wrap: wrap; gap: 10px; }
 .screen-tab {

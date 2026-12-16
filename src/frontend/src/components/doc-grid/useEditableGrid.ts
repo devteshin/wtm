@@ -1,4 +1,4 @@
-// src/composables/useEditableGrid.ts
+// src/components/doc-grid/useEditableGrid.ts
 import { ref, nextTick, onUnmounted, type Ref, type ShallowRef } from 'vue';
 import type {
   GridApi, Column, CellFocusedEvent,
@@ -126,16 +126,18 @@ export function useEditableGrid<T extends { id: number | string }>(options: Opti
 
 
   /** ближайший прокручиваемый предок ячейки — вьюпорт грида.
-      Класс вьюпорта меняется между версиями ag-grid, ищем по overflow */
-  const findScroller = (from: HTMLElement): HTMLElement | null => {
+      Класс вьюпорта меняется между версиями ag-grid, ищем по overflow.
+      Фолбэк — сам wrap: у него периметр совпадает с видимой областью */
+  const findScroller = (from: HTMLElement): HTMLElement => {
     const wrap = options.wrap.value;
+    if (!wrap) return from;   // ячейка уже оторвана от живого wrap — вьюпорт не важен
     let node: HTMLElement | null = from.parentElement;
     while (node && node !== wrap) {
       const oy = getComputedStyle(node).overflowY;
       if (oy === 'auto' || oy === 'scroll') return node;
       node = node.parentElement;
     }
-    return wrap; // фолбэк: границей считаем сам wrap
+    return wrap;
   };
 
   /** видимая полоса тела грида: тело скроллится целиком, но сверху
@@ -164,21 +166,27 @@ export function useEditableGrid<T extends { id: number | string }>(options: Opti
     );
     if (!cell) { handleVisible.value = false; return; }
 
-    const scroller = findScroller(cell);
     const r = cell.getBoundingClientRect();
-    const band = visibleBodyBand(scroller ?? wrap);
+    const scroller = findScroller(cell);
+    const band = visibleBodyBand(findScroller(cell));
 
-    // буферные строки рендерятся за пределами вьюпорта — элемент есть в DOM,
-    // но ячейка невидима; показываем маркер только при пересечении
+    // видимость — пересечение с полосой, а не вложенность: ячейка у правого
+    // края грида имеет r.right === band.right и ранее отсекалась строгим <
     const visible =
-      r.bottom > band.top && r.bottom < band.bottom &&
-      r.right > band.left && r.right < band.right;
+      r.bottom > band.top && r.top < band.bottom &&
+      r.right > band.left && r.left < band.right;
     if (!visible) { handleVisible.value = false; return; }
+
+    // маркер 8×8 рисуется с отступом -4 от угла ячейки; у правого/нижнего края
+    // притягиваем точку внутрь полосы, чтобы маркер не вылетал за вьюпорт
+    const HALF = 4;
+    const x = Math.min(r.right, band.right - HALF);
+    const y = Math.min(r.bottom, band.bottom - HALF);
 
     const wrapRect = wrap.getBoundingClientRect();
     handleStyle.value = {
-      left: `${r.right - wrapRect.left - 4}px`,
-      top: `${r.bottom - wrapRect.top - 4}px`,
+      left: `${x - wrapRect.left - HALF}px`,
+      top: `${y - wrapRect.top - HALF}px`,
     };
     handleVisible.value = true;
   };

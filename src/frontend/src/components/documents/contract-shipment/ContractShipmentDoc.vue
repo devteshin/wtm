@@ -167,6 +167,7 @@ const newDoc = (): void => {
 // docId меняется только при открытии экрана из карточки (карточка скрыта,
 // пока открыт документ) — dirty-гейт здесь не нужен, он в closeDoc
 const loadDoc = async (): Promise<void> => {
+  await ensureMeta();          // мета всегда раньше применения строк
   if (!props.docId) { newDoc(); return; }
   loading.value = true;
   try {
@@ -180,8 +181,6 @@ const loadDoc = async (): Promise<void> => {
     loading.value = false;
   }
 };
-
-watch(() => props.docId, loadDoc, { immediate: true });
 
 // ---------- правки табличной части: массив = данные узла (линковка) ----------
 const onItemCellChanged = (e: CellValueChangedEvent): void => {
@@ -275,16 +274,27 @@ const closeDoc = async (): Promise<void> => {
   emit('close');
 };
 
-const loadMeta = async (): Promise<void> => {
-  try {
-    meta.value = await api.fetchReceiptContractShipmentMeta();
-  } catch (e) {
-    console.error('Ошибка загрузки справочников отгрузки:', e);
-    ElMessage.error('Не удалось загрузить справочники');
-  }
+// ---------- мета: единая точка загрузки, промис мемоизирован ----------
+// valueFormatter ячеек читает опции в момент рендера строки: если документ
+// применён раньше меты, ячейка рисуется пустой и ag-grid её не перерисует.
+// Поэтому любой путь загрузки сначала гарантирует мету (паттерн карточки).
+let metaPromise: Promise<void> | null = null;
+
+const ensureMeta = (): Promise<void> => {
+  metaPromise ??= (async (): Promise<void> => {
+    try {
+      meta.value = await api.fetchReceiptContractShipmentMeta();
+    } catch (e) {
+      console.error('Ошибка загрузки справочников отгрузки:', e);
+      ElMessage.error('Не удалось загрузить справочники');
+    }
+  })();
+  return metaPromise;
 };
 
-onMounted(loadMeta);
+onMounted(loadDoc)
+
+watch(() => props.docId, loadDoc);
 
 
 </script>
@@ -312,17 +322,10 @@ onMounted(loadMeta);
 .doc-split :deep(.right-panel) {
   min-width: 0;
   min-height: 0;
+  background: var(--el-fill-color-light);
 }
 
-.form-actions {
-  display: flex;
-  gap: 8px;
-  padding: 0 16px 16px;
-}
+.form-actions { display: flex; gap: 8px; margin-top: 8px; }
+.locked-note { font-size: 13px; color: var(--el-text-color-secondary); margin-top: 8px; }
 
-.locked-note {
-  font-size: 13px;
-  color: var(--el-text-color-secondary);
-  padding: 0 16px 16px;
-}
 </style>

@@ -1,4 +1,4 @@
-<!-- src/documents/receipt/ReceiptDoc.vue -->
+<!-- src/components/documents/receipt/ReceiptDoc.vue -->
 <template>
   <div class="receipt-doc">
     <el-splitter class="doc-split">

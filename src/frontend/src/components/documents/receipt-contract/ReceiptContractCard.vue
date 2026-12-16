@@ -96,6 +96,8 @@
       :contract-doc-id="loadedDoc?.id ?? 0"
       :initial-shipments="loadedDoc?.shipments ?? []"
       :editable="editable"
+      @open-document="(id: number) => emit('open-shipment-document', id)"
+      @open-new-document="emit('open-new-shipment-document')"
       @changed="onFactChanged" />
 
     <!-- мастер заполнения и сдвига: ScheduleFillPanel — следующий файл, контракт ниже -->
@@ -147,6 +149,8 @@ const props = withDefaults(
 const emit = defineEmits<{
   (e: 'saved', docId: number): void;
   (e: 'deleted', docId: number): void;
+  (e: 'open-shipment-document', docId: number): void;  // dblclick в списке отгрузок
+  (e: 'open-new-shipment-document'): void;             // «Добавить отгрузку»
 }>();
 
 

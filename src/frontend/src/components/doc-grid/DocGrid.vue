@@ -16,6 +16,7 @@ import {
   type GridApi, type GridOptions,
   type CellValueChangedEvent, type IRowNode, type EditableCallbackParams,
   type ICellEditorParams,
+  CellDoubleClickedEvent,
 } from 'ag-grid-community';
 import { useEditableGrid } from '@/components/doc-grid/useEditableGrid';
 import type { DocColDef, CreateOptionFn } from './types';
@@ -42,7 +43,7 @@ const props = defineProps<{
 // vue-tsc в generic-SFC схлопывает перегруженные сигнатуры вызова
 // до последней (PrettifyLocal теряет overloads), поэтому обходим их
 const emit = defineEmits([
-  'update:rows', 'cell-changed', 'selection-changed', 'grid-ready',
+  'update:rows', 'cell-changed', 'selection-changed', 'grid-ready','row-dbl-click',
 ]);
 
 const emitUpdateRows = (rows: T[]): void =>
@@ -145,6 +146,8 @@ const canEdit = (params: EditableCallbackParams): boolean => {
 };
 
 const singleSelection = props.rowSelection === 'single';
+const emitRowDblClick = (e: CellDoubleClickedEvent): void =>
+  (emit as any)('row-dbl-click', e.data as T);   // тот же стиль обёрток, что у соседей
 
 const gridOptions: GridOptions = {
   // read-only: ячейки не фокусируются и не редактируются; выбор строки кликом не трогаем
@@ -193,6 +196,7 @@ const gridOptions: GridOptions = {
   },
   onCellFocused: handlers.onCellFocused,
   onCellKeyDown: handlers.onCellKeyDown,
+  onCellDoubleClicked: emitRowDblClick,
   onCellEditingStopped: handlers.onCellEditingStopped,
   onCellValueChanged: (e) => emitCellChanged(e),
   onSelectionChanged: () => {
