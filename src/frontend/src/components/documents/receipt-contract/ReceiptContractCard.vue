@@ -92,7 +92,7 @@
       </div>
     </section>
 
-    <ReceiptShipmentFact
+    <ContractShipmentList
       :contract-doc-id="loadedDoc?.id ?? 0"
       :initial-shipments="loadedDoc?.shipments ?? []"
       :nomenclature="() => meta?.contract_nomenclature_list ?? []"
@@ -136,7 +136,7 @@ import {
 } from './receipt-contract.mapping';
 import { formatTwoDecimal, formatInteger, formatHighPrecision } from '@/utils/numberFormat';
 import ScheduleFillPanel from './fill/ScheduleFillPanel.vue';
-import ReceiptShipmentFact from './ReceiptShipmentFact.vue';
+import ContractShipmentList from './ContractShipmentList.vue';
 
 const appStore = useApplicationStore();
 const api = appStore.api;

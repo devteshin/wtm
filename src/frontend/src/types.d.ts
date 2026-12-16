@@ -704,7 +704,7 @@ declare namespace frontend {
         status_id: number; 
         doc_items: IReceiptContractDocItem[];
         schedule: IReceiptContractScheduleItem[];
-        shipments: IReceiptShipmentDoc[]
+        shipments: IContractShipmentDoc[]
     }
 
     export interface IReceiptContractDocItem {
@@ -801,13 +801,13 @@ declare namespace frontend {
         name: string;
     }
 
-    export interface IReceiptShipmentItem {
+    export interface IContractShipmentItem {
         id: number;
         contract_nomenclature_id: number | null;
         net_weight: number | null;
     }
 
-    export interface IReceiptShipmentDoc {
+    export interface IContractShipmentDoc {
         id: number;
         contract_doc_id: number;
         doc_number: string | null;
@@ -820,10 +820,10 @@ declare namespace frontend {
         arrival_doc_id: number | null;
         arrival_doc_number: string | null;
         total_weight: number | null;
-        items: IReceiptShipmentItem[];
+        items: IContractShipmentItem[];
     }
 
-    export interface IReceiptShipmentSavePayload {
+    export interface IContractShipmentSavePayload {
         contract_doc_id: number;
         doc_id: number;                 // 0 = создать
         doc_number: string;

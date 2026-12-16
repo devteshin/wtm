@@ -1163,7 +1163,7 @@ class ClientAPI {
         });
     }
 
-    async saveReceiptContractShipmentDoc(payload: frontend.IReceiptShipmentSavePayload)
+    async saveReceiptContractShipmentDoc(payload: frontend.IContractShipmentSavePayload)
     : Promise<frontend.IReceiptShipmentSaveResult> {
     return await this.request<frontend.IReceiptShipmentSaveResult>(`${BASE_URL}/receipt/contract/shipment/save`, {
         method: "POST",
