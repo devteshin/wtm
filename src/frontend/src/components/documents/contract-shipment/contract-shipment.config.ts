@@ -36,8 +36,8 @@ export type ContractShipmentDocRow = {
 // (useDocOptions бросает исключение при отсутствии провайдера).
 export const headerFields: HeaderFieldDef[] = [
   { prop: 'docNumber',          label: 'Номер',           type: 'text', span: 12,
-    placeholder: 'Номер ТТН',
-    rules: [{ required: true, message: 'Укажите номер ТТН', trigger: 'blur' }] },
+    placeholder: 'Номер документа',
+    rules: [{ required: true, message: 'Укажите номер документа', trigger: 'blur' }] },
   { prop: 'shipmentDate',       label: 'Дата отгрузки',   type: 'date', span: 12 },
   { prop: 'plannedReceiptDate', label: 'Плановый приход', type: 'date', span: 12 },
   { prop: 'truckNumber',        label: 'Автомобиль',      type: 'text', span: 12,
@@ -187,7 +187,7 @@ export const validateContractShipmentDoc = (
   rows: ContractShipmentItemRow[],
 ): string[] => {
   const errors: string[] = [];
-  if (!doc.docNumber.trim()) errors.push('Укажите номер ТТН');
+  if (!doc.docNumber.trim()) errors.push('Укажите номер документа');
   const filled = rows.filter(isFilledContractShipmentItemRow);
   if (!filled.length) errors.push('Добавьте хотя бы одну позицию номенклатуры с весом');
   filled.forEach((r, i) => {

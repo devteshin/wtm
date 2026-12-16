@@ -900,7 +900,7 @@ async def save_receipt_contract_shipment_doc(conn, payload: dict) -> dict:
             await conn.rollback()
             if e.args[0] == DUP_ENTRY:
                 raise DocumentExistsError(
-                    f"Отгрузка по ТТН №{payload['doc_number']} уже существует.")
+                    f"Отгрузка по документу №{payload['doc_number']} уже существует.")
             raise
         except Exception:
             await conn.rollback()
@@ -915,6 +915,57 @@ async def delete_receipt_contract_shipment_doc(conn: Connection, doc_id: int):
             {"doc_id": doc_id},
         )
         await conn.commit()
+
+async def select_receipt_contract_shipment_doc(conn: Connection, doc_id: int):
+    if doc_id is None:
+        raise ValueError("doc_id required")
+
+    q_doc = """
+        SELECT
+            d.id,
+            d.contract_doc_id,
+            d.doc_number,
+            d.shipment_date,
+            d.planned_receipt_date,
+            d.actual_receipt_date,
+            d.truck_number,
+            d.truck_brand,
+            d.driver,
+            d.arrival_doc_id,
+            ad.doc_number AS arrival_doc_number,
+            COALESCE(i.total_net_weight, 0) AS total_weight,
+            COALESCE(i.items, JSON_ARRAY()) AS items
+        FROM receipt_contract_shipment_doc d
+        LEFT JOIN arrival_doc AS ad ON ad.id = d.arrival_doc_id
+        LEFT JOIN (
+            SELECT
+                s.doc_id,
+                SUM(s.net_weight) AS total_net_weight,
+                JSON_ARRAYAGG(
+                    JSON_OBJECT(
+                        'id', s.id,
+                        'contract_nomenclature_id', s.contract_nomenclature_id,
+                        'net_weight', s.net_weight
+                    )
+                ) AS items
+            FROM receipt_contract_shipment_items s
+            WHERE s.doc_id = %(doc_id)s
+            GROUP BY s.doc_id
+        ) i ON i.doc_id = d.id
+        WHERE d.id = %(doc_id)s
+    """
+
+    async with conn.cursor() as cur:
+        await cur.execute(q_doc, {"doc_id": doc_id})
+        contract_shipment_doc = await cur.fetchone()
+        if contract_shipment_doc is None:
+            return None     
+        raw = contract_shipment_doc.get("items")
+        contract_shipment_doc["items"] = json.loads(raw) if isinstance(raw, str) else (raw or [])
+
+
+    return contract_shipment_doc
+
 
 
 

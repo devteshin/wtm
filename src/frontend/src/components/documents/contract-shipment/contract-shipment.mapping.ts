@@ -8,7 +8,7 @@ import {
 
 // IContractShipmentDoc / IContractShipmentItem — переименованные
 // IReceiptShipmentDoc / IReceiptShipmentItem (см. src/types);
-// arrival_number требует добавления в интерфейс и в запрос бэкенда (JOIN к приходу).
+// arrival_doc_number требует добавления в интерфейс и в запрос бэкенда (JOIN к приходу).
 export function contractShipmentDocToState(
   doc: frontend.IContractShipmentDoc,
 ): ContractShipmentDocRow {
@@ -40,7 +40,7 @@ export function contractShipmentItemToState(
 
 // ---------- payload: состояние → POST /receipt-contract/shipment/save ----------
 // Вызывается после валидации: все items заполнены (номенклатура + вес > 0),
-// номер ТТН задан. Приводить к нужному типу безопасно именно поэтому.
+// номер документа задан. Приводить к нужному типу безопасно именно поэтому.
 export function contractShipmentStateToPayload(
   header: ContractShipmentDocRow,
   items: ContractShipmentItemRow[],

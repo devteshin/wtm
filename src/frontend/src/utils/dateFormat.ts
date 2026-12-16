@@ -5,6 +5,12 @@ export const parseIsoDate = (iso: string): Date => {
   return new Date(y, m - 1, d);
 };
 
+// ISO-дата локального дня (зеркально parseIsoDate):
+// toISOString() даёт полночь UTC — после 20:00 в UTC+4 это вчера
+export const formatIsoDate = (d: Date): string =>
+  `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+
+
 // «через N дн.» / «N дн. назад» — подпись под плановой датой
 export const relDateLabel = (iso: string | null): string => {
   if (!iso) return '';

@@ -1,4 +1,4 @@
-<!-- src/documents/receipt-contract/contract-shipment/ContractShipmentList.vue -->
+<!-- src/components/documents/contract-shipment/ContractShipmentList.vue -->
 <!-- Список отгрузок по контракту: read-only грид, выбор кликом, двойной клик открывает документ.
      Деталь (шапка + табличная часть) уехала в ContractShipmentDoc.vue. -->
 <template>
@@ -117,7 +117,7 @@ const removeShipmentDoc = async (): Promise<void> => {
   const h = selectedShipment.value;
   if (!h || selectedLocked.value) return;
   const label = h.docNumber.trim() || 'без номера';
-  if (!(await confirmRemove(`Удалить отгрузку по ТТН №${label}?`))) return;
+  if (!(await confirmRemove(`Удалить отгрузку №${label}?`))) return;
 
   try {
     // временный (несохранённый) документ удаляем локально, без API

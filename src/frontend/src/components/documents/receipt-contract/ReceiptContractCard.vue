@@ -136,7 +136,7 @@ import {
 } from './receipt-contract.mapping';
 import { formatTwoDecimal, formatInteger, formatHighPrecision } from '@/utils/numberFormat';
 import ScheduleFillPanel from './fill/ScheduleFillPanel.vue';
-import ContractShipmentList from './ContractShipmentList.vue';
+import ContractShipmentList from '@/components/documents/contract-shipment/ContractShipmentList.vue';
 
 const appStore = useApplicationStore();
 const api = appStore.api;

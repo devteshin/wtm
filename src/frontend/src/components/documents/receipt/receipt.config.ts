@@ -3,6 +3,7 @@ import type { DocColDef } from '@/components/doc-grid/types';
 import type { HeaderFieldDef } from '@/components/doc/types';
 import { useReceiptMetaStore, type MetaKey } from '@/storeReceiptMeta';
 import { formatTwoDecimal } from '@/utils/numberFormat';
+import { startOfToday, formatIsoDate } from '@/utils/dateFormat'
 
 export const RECEIPT_DOC_TYPE = 1;
 
@@ -35,7 +36,7 @@ export type ReceiptDocData = {
 export const createDoc = (): ReceiptDocData => ({
   id: undefined,
   docNum: '',
-  docDate: new Date().toISOString().slice(0, 10),
+  docDate: formatIsoDate(startOfToday()),
   supplierId: null, supplierWhId: null,
   vehicle: '', brand: '', driver: '',
   operationId: null, warehouseId: null,

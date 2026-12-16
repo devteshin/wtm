@@ -121,6 +121,10 @@ const routes: Array<RouteRecordRaw> = [
         path: '/test_scada',
         component: () => import('@/Pages/TestScada.vue')
     },
+    {
+    path: '/test_contract_shipment',
+    component: () => import('@/components/documents/contract-shipment/TestContractShipmentDoc.vue'),
+    },
 
     
     {

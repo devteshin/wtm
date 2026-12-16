@@ -1179,6 +1179,16 @@ class ClientAPI {
         });
     }
 
+    
+    async fetchReceiptContractShipmentDoc(params: { doc_id: number }): Promise<frontend.IContractShipmentDoc> {
+        if (!params.doc_id) {
+            throw new Error('fetchReceiptContractShipmentDoc: требуется doc_id');
+        }
+        const qs = this.buildQuery(params);
+        return this.requestSafe(() =>
+            this.request<frontend.IContractShipmentDoc>(`${BASE_URL}/contract/shipment/doc${qs ? `?${qs}` : ''}`));
+    }
+
 
 }
 

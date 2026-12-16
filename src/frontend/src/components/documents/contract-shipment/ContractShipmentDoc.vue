@@ -21,23 +21,27 @@
       </el-splitter-panel>
 
       <el-splitter-panel class="right-panel" size="600px" min-size="30">
-        <!-- :disabled каскадом гасит все контролы шапки (Element Plus) —
-             отдельного флага в HeaderFieldDef не нужно -->
-        <DocHeaderForm ref="headerFormRef" v-model="header" :fields="headerFields"
-                       :disabled="locked || !editable">
-          <template #actions>
-            <div class="form-actions">
-              <el-button @click="closeDoc">Закрыть</el-button>
-              <el-button v-if="!locked" type="primary" :disabled="!dirty"
-                         :loading="saving" @click="save">Сохранить</el-button>
-              <el-button v-if="!locked" :disabled="!dirty" @click="revert">Отменить</el-button>
-            </div>
-            <div v-if="locked" class="locked-note">
-              Поступило: приход №{{ header?.arrivalNumber }} — правка закрыта
-            </div>
-          </template>
-        </DocHeaderForm>
+        <!-- форма монтируется только при загруженном документе: модель DocHeaderForm
+            не допускает null, а сужение через v-if это честно фиксирует в типах -->
+        <template v-if="header">
+          <DocHeaderForm ref="headerFormRef" v-model="header" :fields="headerFields"
+                        :disabled="locked || !editable">
+            <template #actions>
+              <div class="form-actions">
+                <el-button @click="closeDoc">Закрыть</el-button>
+                <el-button v-if="!locked" type="primary" :disabled="!dirty"
+                          :loading="saving" @click="save">Сохранить</el-button>
+                <el-button v-if="!locked" :disabled="!dirty" @click="revert">Отменить</el-button>
+              </div>
+              <div v-if="locked" class="locked-note">
+                Поступило: приход №{{ header.arrivalNumber }} — правка закрыта
+              </div>
+            </template>
+          </DocHeaderForm>
+        </template>
       </el-splitter-panel>
+
+
     </el-splitter>
   </div>
 </template>
@@ -62,7 +66,7 @@ import {
   contractShipmentDocToState, contractShipmentItemToState,
   contractShipmentStateToPayload, serializeContractShipmentState,
 } from './contract-shipment.mapping';
-import { startOfToday } from '@/utils/dateFormat';
+import { startOfToday, formatIsoDate } from '@/utils/dateFormat';
 
 const appStore = useApplicationStore();
 const api = appStore.api;
@@ -131,7 +135,7 @@ const confirmLoseChanges = (message: string): Promise<boolean> =>
 // ---------- инициализация ----------
 const applyDoc = (doc: frontend.IContractShipmentDoc): void => {
   const row = contractShipmentDocToState(doc);
-  const its = doc.items.map(contractShipmentItemToState);
+  const its = [...doc.items].sort((a, b) => a.id - b.id).map(contractShipmentItemToState);
   header.value = { ...row };
   items.value = its;
   pristine.value = { header: { ...row }, items: its.map(r => ({ ...r })) };
@@ -143,7 +147,7 @@ const newDoc = (): void => {
   const row: ContractShipmentDocRow = {
     id: 0,
     docNumber: '',
-    shipmentDate: startOfToday(),
+    shipmentDate: formatIsoDate(startOfToday()),
     plannedReceiptDate: null,
     truckNumber: null,
     truckBrand: null,
@@ -165,7 +169,7 @@ const loadDoc = async (): Promise<void> => {
   if (!props.docId) { newDoc(); return; }
   loading.value = true;
   try {
-    const doc = await api.loadReceiptContractShipmentDoc({ doc_id: props.docId });
+    const doc = await api.fetchReceiptContractShipmentDoc({ doc_id: props.docId });
     applyDoc(doc);
   } catch (e) {
     console.error('Ошибка загрузки отгрузки:', e);
@@ -240,7 +244,7 @@ const save = async (): Promise<void> => {
     const result = await api.saveReceiptContractShipmentDoc(payload);
 
     // перечитываем с сервера: серверные id позиций и total_weight — единый источник правды
-    const doc = await api.loadReceiptContractShipmentDoc({ doc_id: result.doc_id });
+    const doc = await api.fetchReceiptContractShipmentDoc({ doc_id: result.doc_id });
     applyDoc(doc);
 
     emit('saved', result.doc_id);
