@@ -807,6 +807,10 @@ declare namespace frontend {
         net_weight: number | null;
     }
 
+    export interface IContractShipmentMeta {
+        contract_nomenclature_list: IMetaOption[];
+    }
+
     export interface IContractShipmentDoc {
         id: number;
         contract_doc_id: number;

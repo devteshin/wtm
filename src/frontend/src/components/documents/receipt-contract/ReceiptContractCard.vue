@@ -95,7 +95,6 @@
     <ContractShipmentList
       :contract-doc-id="loadedDoc?.id ?? 0"
       :initial-shipments="loadedDoc?.shipments ?? []"
-      :nomenclature="() => meta?.contract_nomenclature_list ?? []"
       :editable="editable"
       @changed="onFactChanged" />
 

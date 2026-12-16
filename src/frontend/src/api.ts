@@ -1186,7 +1186,12 @@ class ClientAPI {
         }
         const qs = this.buildQuery(params);
         return this.requestSafe(() =>
-            this.request<frontend.IContractShipmentDoc>(`${BASE_URL}/contract/shipment/doc${qs ? `?${qs}` : ''}`));
+            this.request<frontend.IContractShipmentDoc>(`${BASE_URL}/receipt/contract/shipment/doc${qs ? `?${qs}` : ''}`));
+    }
+
+    async fetchReceiptContractShipmentMeta(): Promise<frontend.IContractShipmentMeta> {
+        return this.requestSafe(() =>
+            this.request<frontend.IContractShipmentMeta>(`${BASE_URL}/receipt/contract/shipment/meta`));
     }
 
 

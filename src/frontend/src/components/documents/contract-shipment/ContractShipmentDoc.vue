@@ -1,4 +1,4 @@
-<!-- src/documents/receipt-contract/contract-shipment/ContractShipmentDoc.vue -->
+<!-- src/components/documents/contract-shipment/ContractShipmentDoc.vue -->
 <!-- Документ «Отгрузка от поставщика по контракту» (ContractShipment).
      Архитектура — по образцу документа приёмки: splitter, DocHeaderForm справа,
      DocGrid табличной части слева, DOC_OPTIONS provide, dirty/baseline/pristine.
@@ -47,7 +47,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, watch, provide, nextTick } from 'vue';
+import { ref, computed, watch, provide, nextTick, onMounted } from 'vue';
 import { ElMessage, ElMessageBox } from 'element-plus';
 import { CellValueChangedEvent } from 'ag-grid-community';
 import DocGrid from '@/components/doc-grid/DocGrid.vue';
@@ -79,7 +79,6 @@ const props = withDefaults(
   defineProps<{
     contractDocId: number;   // гейт: сохранять можно только при > 0
     docId?: number;          // 0 — новый документ
-    nomenclature: () => frontend.IMetaOption[];
     editable?: boolean;
   }>(),
   { docId: 0, editable: true },
@@ -89,6 +88,8 @@ const emit = defineEmits<{
   (e: 'saved', docId: number): void;  // карточка перезагружает список отгрузок
   (e: 'close'): void;
 }>();
+
+const meta = ref<frontend.IContractShipmentMeta | null>(null);
 
 // ---------- состояние ----------
 const header = ref<ContractShipmentDocRow | null>(null);
@@ -107,7 +108,7 @@ const locked = computed(() => Boolean(header.value?.arrivalDocId));
 const canEditItems = computed(() => props.editable && !locked.value);
 
 const itemColumns = computed(() => makeContractShipmentItemColumns({
-  nomenclature: props.nomenclature,
+  nomenclature: () => meta.value?.contract_nomenclature_list ?? [],
   editable: canEditItems.value,
 }));
 
@@ -273,6 +274,19 @@ const closeDoc = async (): Promise<void> => {
   }
   emit('close');
 };
+
+const loadMeta = async (): Promise<void> => {
+  try {
+    meta.value = await api.fetchReceiptContractShipmentMeta();
+  } catch (e) {
+    console.error('Ошибка загрузки справочников отгрузки:', e);
+    ElMessage.error('Не удалось загрузить справочники');
+  }
+};
+
+onMounted(loadMeta);
+
+
 </script>
 
 <style scoped>
@@ -286,15 +300,18 @@ const closeDoc = async (): Promise<void> => {
   height: 100%;
 }
 
-.left-panel {
+/* панель — корень компонента EP: scoped-селектор на неё не попадает,
+   пробиваем через :deep от .doc-split (паттерн приёмки, не отступать) */
+.doc-split :deep(.left-panel) {
   display: flex;
   flex-direction: column;
   min-width: 0;
+  min-height: 0;
 }
 
-.right-panel {
-  display: flex;
-  flex-direction: column;
+.doc-split :deep(.right-panel) {
+  min-width: 0;
+  min-height: 0;
 }
 
 .form-actions {

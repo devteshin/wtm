@@ -15,7 +15,7 @@ from db import (check_user, select_task, select_tasks, change_password, select_m
                 select_scada_test_data,
                 select_receipt_meta, select_receipt_docs, save_receipt_doc,
                 select_receipt_contract_meta, select_receipt_contract_doc, select_receipt_contract_briefs, select_receipt_contract_schedule, save_receipt_contract_doc, create_receipt_contract_nomenclature, delete_receipt_contract_doc,
-                save_receipt_contract_shipment_doc, delete_receipt_contract_shipment_doc, select_receipt_contract_shipment_doc
+                save_receipt_contract_shipment_doc, delete_receipt_contract_shipment_doc, select_receipt_contract_shipment_doc, select_receipt_contract_shipment_meta
                 )
 
 from utils import jsonify
@@ -468,7 +468,14 @@ async def get_receipt_contract_shipment_doc(request: Request):
 
     return await jsonify(data, request)
 
-
+# GET /api/receipt/contract/shipment/meta
+async def get_receipt_contract_shipment_meta(request: Request):
+    try:
+        async with request.app["db"].acquire() as conn:
+            rows = await select_receipt_contract_shipment_meta(conn)
+    except Exception:
+        return await jsonify({"detail": "Внутренняя ошибка сервера"}, request, status=500)
+    return await jsonify(rows, request)
 
 
 async def get_measurements_last(request: Request):

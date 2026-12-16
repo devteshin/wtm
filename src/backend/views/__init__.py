@@ -13,7 +13,7 @@ from .handlers import (
     post_measurement_data, put_measurement_data, put_measurement_data_value, delete_measurement_data_handler, delete_measurement_data_value_handler,
     get_scada_test, get_receipt_meta, get_receipt_docs, save_receipt_doc_handler, 
     get_receipt_contract_meta, get_receipt_contract_doc, save_receipt_contract_doc_handler, get_receipt_contract_briefs, get_receipt_contract_schedule, create_receipt_contract_nomenclature_handler, delete_receipt_contract_doc_handler,
-    save_receipt_contract_shipment_doc_handler, delete_receipt_contract_shipment_doc_handler, get_receipt_contract_shipment_doc)
+    save_receipt_contract_shipment_doc_handler, delete_receipt_contract_shipment_doc_handler, get_receipt_contract_shipment_doc, get_receipt_contract_shipment_meta)
 
 
 def index_spa(path: str, filename: str):
@@ -97,6 +97,7 @@ def setup_handlers(app: Application):
         ("POST", "/api/receipt/contract/shipment/save", save_receipt_contract_shipment_doc_handler, "save_receipt_contract_shipment_doc_handler"),
         ("POST", "/api/receipt/contract/shipment/delete", delete_receipt_contract_shipment_doc_handler, "delete_receipt_contract_shipment_doc_handler"),
         ("GET", "/api/receipt/contract/shipment/doc", get_receipt_contract_shipment_doc, "get_receipt_contract_shipment_doc"),
+        ("GET", "/api/receipt/contract/shipment/meta", get_receipt_contract_shipment_meta, "get_receipt_contract_shipment_meta"),
     ]
     for method, path, func, name in [*views]:
         app.router.add_route(method, path, func, name=name)

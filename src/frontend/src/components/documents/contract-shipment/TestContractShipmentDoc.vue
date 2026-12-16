@@ -18,7 +18,6 @@
 
     <div class="test-doc">
       <ContractShipmentDoc :key="mountKey" :contract-doc-id="contractDocId" :doc-id="docId"
-                           :nomenclature="nomenclature"
                            @saved="onSaved" @close="onClose" />
     </div>
   </div>
@@ -56,8 +55,8 @@ const onClose = (): void => { closed.value = true; };
 // тот же массив, который карточка передаёт в props.nomenclature.
 // id обязательно реальные: они уйдут в payload и упрутся в внешний ключ.
 const nomenclature = (): frontend.IMetaOption[] => [
-  { id: 1, name: '(дробь+пыль) NiСП24IRN1202 4%' },
-  { id: 2, name: 'Тестовая позиция 2' },
+  { id: 18, name: '(дробь+пыль) NiСП24IRN1202 4%' },
+  { id: 20, name: 'Тестовая позиция 2' },
 ];
 </script>
 
@@ -85,5 +84,8 @@ const nomenclature = (): frontend.IMetaOption[] => [
 .test-doc {
   flex: 1 1 auto;
   min-height: 0;
+  display: flex;
+  flex-direction: column;
 }
+
 </style>

@@ -966,7 +966,17 @@ async def select_receipt_contract_shipment_doc(conn: Connection, doc_id: int):
 
     return contract_shipment_doc
 
+async def select_receipt_contract_shipment_meta(conn: Connection):
+    q_nomenclature = "SELECT id, name FROM contract_nomenclature ORDER BY name"
 
+    async with conn.cursor() as cur:
+
+        await cur.execute(q_nomenclature)
+        contract_nomenclature_list = await cur.fetchall()
+
+    return {
+        "contract_nomenclature_list": contract_nomenclature_list,
+    }
 
 
 async def select_measurements_last(conn: Connection):
