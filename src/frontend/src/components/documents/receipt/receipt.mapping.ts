@@ -1,13 +1,22 @@
 // src/documents/receipt/receipt.mapping.ts
-import { RECEIPT_DOC_TYPE, emptyRow, type ReceiptDocData, type ReceiptRow } from './receipt.config';
+import { DOC_TYPE_PRODUCTION, DOC_TYPE_SUPPLIER, emptyRow, type ReceiptDocData, type ReceiptRow } from './receipt.config';
 import { type MetaKey } from '@/storeReceiptMeta';
+
+
 
 export function docToState(doc: frontend.IReceiptDoc): {
   header: ReceiptDocData;
   rows: ReceiptRow[];
 } {
+
+  // нормализация: doc_type из API может прийти строкой
+  const docType = Number(doc.doc_type) === DOC_TYPE_PRODUCTION
+    ? DOC_TYPE_PRODUCTION
+    : DOC_TYPE_SUPPLIER;
+ 
   const header: ReceiptDocData = {
     id: doc.id,                 // маркер «существующий документ» для следующего сохранения
+    docType,
     docNum: doc.doc_number,
     docDate: doc.doc_date.slice(0, 10),
     supplierId: doc.supplier_id || null,
@@ -29,7 +38,7 @@ export function docToState(doc: frontend.IReceiptDoc): {
     row.gross = item.gross_weight ?? null;
     row.net = item.net_weight ?? null;
     row.tareKind = item.tare_type_id || null;
-    row.nextOperationFlag = item.next_operation_flag ?? null;
+    row.nextOperationFlag = !!item.next_operation_flag;
     return row;
   });
 
@@ -72,12 +81,12 @@ export function stateToPayload(
     shape: r.materialKind?.length
       ? r.materialKind.map((id) => nameOf('materialKinds', id)).filter(Boolean).join(', ') || null
       : null,    
-    next_operation_flag: r.nextOperationFlag ?? null,
+    next_operation_flag: r.nextOperationFlag ? 1 : 0,
   }));
 
   return {
     doc_id: header.id,                          // undefined → бэкенд знает: новый документ
-    doc_type: RECEIPT_DOC_TYPE,
+    doc_type: header.docType,
     doc_number: header.docNum.trim(),
     doc_date: header.docDate,
     supplier_id: header.supplierId ?? 0,        // триада: ровно один реальный, остальные 0

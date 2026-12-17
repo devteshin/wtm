@@ -4,15 +4,19 @@ import { computed } from 'vue';
 import type { HeaderFieldDef } from './types';
 import { useDocOptions } from './options';
 
-const optionsFn = useDocOptions();
-const options = computed(() => optionsFn(props.field.meta ?? ''));
-
-// классы/пропсы, навешанные снаружи, пробрасываем на контрол
 defineOptions({ inheritAttrs: false });
 
 const props = defineProps<{ field: HeaderFieldDef }>();
 const value = defineModel<any>({ required: true });
 
+const optionsFn = useDocOptions();
+
+// Статичные options приоритетны (docType); иначе — мета-справочник по ключу
+const options = computed(() =>
+  props.field.options ?? optionsFn(props.field.meta ?? ''),
+);
+
+// классы/пропсы, навешанные снаружи, пробрасываем на контрол
 </script>
 
 <template>
@@ -21,12 +25,14 @@ const value = defineModel<any>({ required: true });
     v-model="value"
     v-bind="$attrs"
     :placeholder="field.placeholder"
+    :disabled="field.disabled === true"
   />
   <el-input-number
     v-else-if="field.type === 'number'"
     v-model="value"
     v-bind="$attrs"
     :controls="false"
+    :disabled="field.disabled === true"
   />
   <el-date-picker
     v-else-if="field.type === 'date'"
@@ -36,6 +42,7 @@ const value = defineModel<any>({ required: true });
     :clearable="false"
     format="DD.MM.YYYY"
     value-format="YYYY-MM-DD"
+    :disabled="field.disabled === true"
   />
   <el-select
     v-else
@@ -44,6 +51,7 @@ const value = defineModel<any>({ required: true });
     filterable
     :clearable="field.clearable ?? true"
     :placeholder="field.label"
+    :disabled="field.disabled === true"
   >
     <el-option v-for="o in options" :key="o.id" :label="o.name" :value="o.id" />
   </el-select>

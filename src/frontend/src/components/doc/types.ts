@@ -16,5 +16,9 @@ export type HeaderFieldDef = {
   meta?: string;
   clearable?: boolean;
   rules?: FormItemRule[];
+  options?: { id: number; name: string }[]; // статичные options вместо меты (нужно для docType)
+  hidden?: boolean;    // DocHeaderForm: v-if
+  disabled?: boolean;  // прокидывается в el-input/el-select/el-date-picker
+
 };
 

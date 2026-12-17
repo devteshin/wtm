@@ -21,6 +21,7 @@ export type DocColDef<T> = ColDef & {
 
 };
 
+
 /** Контракт того, что DocGrid отдаёт наружу через defineExpose */
 export type DocGridApi<T extends { id: number | string }> = {
   setCellValue: (rowId: string, colId: string, value: unknown)=> void;

@@ -205,7 +205,9 @@ const addItems = (count = 1): void => {
   if (!canEditItems.value) return;
   itemsGridRef.value?.appendRows(
     Array.from({ length: count }, () => emptyContractShipmentItemRow()));
-  focusNewItem();
+  if (count === 1) {
+    focusNewItem();
+  }
 };
 
 const removeItems = (): void => {

@@ -1,12 +1,12 @@
 <!-- src/components/doc/DocHeaderForm.vue -->
 <script setup lang="ts">
-import { ref } from 'vue';
+import { computed, ref } from 'vue';
 import type { FormInstance } from 'element-plus';
 import DocField from './DocField.vue';
 import type { HeaderFieldDef } from './types';
 
 const model = defineModel<Record<string, any>>({ required: true });
-defineProps<{ fields: HeaderFieldDef[] }>();
+const props = defineProps<{ fields: HeaderFieldDef[] }>();
 
 const formRef = ref<FormInstance | null>(null);
 
@@ -17,12 +17,15 @@ defineExpose({
       : Promise.resolve(true),
   resetFields: (): void => formRef.value?.resetFields(),
 });
+
+const visibleFields = computed(() => props.fields.filter(f => f.hidden !== true))
+
 </script>
 
 <template>
   <el-form ref="formRef" :model="model" label-position="top" class="doc-form">
     <el-row :gutter="12">
-      <el-col v-for="f in fields" :key="f.prop" :span="f.span ?? 24">
+      <el-col v-for="f in visibleFields" :key="f.prop" :span="f.span ?? 24">
         <el-form-item :label="f.label" :prop="f.prop" :rules="f.rules">
           <DocField v-model="model[f.prop]" :field="f" class="field-full" />
         </el-form-item>

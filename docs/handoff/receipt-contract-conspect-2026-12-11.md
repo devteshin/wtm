@@ -143,6 +143,41 @@ receipt_contract_schedule(id PK AI, doc_id FK→doc ON DELETE CASCADE,
 - supplier_id: миграция с конвенции «0 = не задано» на NULLable (согласовано было временным решением совместимости с Excel-алгоритмами).
 - Рефакторинг: Вариант А (полная замена строк) — при больших графиках рассмотреть дельту (upsert по id).
 
-## 9. Статус проверок (что проверено руками / что по коду)
-Проверено руками: редакторы — даблклик, серийный ввод с первого символа («пыль»), Esc-Esc; дата-пикер открывается через mousedown; удаление сквозняком с перезагрузкой страницы; тулбар после фикса дропдауна.
-Ожидается по коду (не прогонялось): поведение save при дубликате (UNIQUE), тост при ошибке API удаления, undo (не реализовано),collapse-tags-tooltip.
+## 9. Layout и скролл (итоги 2026-12-17)
+
+### Root cause ограничения высоты документа отгрузки
+App.vue рендерил el-header и el-main БЕЗ el-container: el-main не получал flex-высоту,
+растал по контенту → height: 100% / flex: 1 ниже по цепочке работали «вхолостую».
+Приёмка НЕ была эталоном: у неё тоже 796px из 1080 — высокий контент маскировал разрыв.
+Единственная настоящая цепочка была на тестовом стенде (height: 100vh).
+
+Сделано:
+- App.vue: el-container.app-shell (height: 100dvh), el-main flex:1 / min-height:0 /
+  min-width:0 / display:flex / column.
+- style.css: html, body, #app { margin: 0; padding: 0 } (убран лишний скролл);
+  `overflow: inherit !important` на el-main УДАЛЁН.
+- .page-card: width: 100%; max-width: 1440px; flex: 1 1 auto; min-height: 0; min-width: 0.
+  overflow-y: auto с карточки снят — скроллер страницы только el-main (полоса у края
+  экрана, колесо в любой точке).
+- Регресс-чек: sticky-row липнет теперь к el-main; .top-padding (top: 7.8rem) — кандидат
+  на пересмотр, компенсация хедера больше не нужна при скролле внутри el-main.
+
+### Позиция скролла при переходе карточка ↔ документ отгрузки
+Сброс scrollTop «в лоб» ломает возврат: после закрытия документа карточка открывается
+сверху, список отгрузок теряется. Симметричное решение в ReceiptContracts.vue:
+- openShipmentDoc(id): savedScrollTop = scrollTop el-main; открыть документ; nextTick →
+  scrollTo(0).
+- closeShipmentDoc: shipmentDocOpen = false; nextTick → scrollTo(savedScrollTop)
+  (nextTick обязателен: без него контент укорочен и scrollTop clamped).
+- Оба входа (dblclick по отгрузке и «Добавить отгрузку») идут через один openShipmentDoc.
+- Известный хвост: обращение к .el-main через querySelector — оформить комментарием
+  «почему так»; идеал — provide/inject от layout.
+- Опция «идеал» при заметном сдвиге после сохранения отгрузки: якорить по id строки
+  (scrollIntoView), не по пикселям.
+
+### add-rows во всех трёх документах
+Асимметрия фокуса count === 1 (см. гайд, раздел 12) применена в ReceiptContractCard
+(номенклатура + график) и ContractShipmentDoc; в ReceiptDoc событие @add-rows было
+НЕ заведено — исправлено (addRowsAndFocus, фокус в gross).
+
+

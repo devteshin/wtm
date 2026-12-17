@@ -256,7 +256,9 @@ const addItem = (): void => {
 
 const addItems = (count = 1): void => {
   itemsGridRef.value?.appendRows(Array.from({ length: count }, () => emptyItemRow()));
-  void nextTick(() => itemsGridRef.value?.focusCell(items.value.length - 1, 'nomenclatureId', true));
+  if (count === 1) {
+    void nextTick(() => itemsGridRef.value?.focusCell(items.value.length - 1, 'nomenclatureId', true));
+  }
 };
 
 const addScheduleItem = (): void => {
@@ -275,7 +277,9 @@ const addScheduleItems = (count = 1): void => {
     return;
   }
   scheduleGridRef.value?.appendRows(Array.from({ length: count }, () => emptyScheduleRow()));
-  void nextTick(() => scheduleGridRef.value?.focusCell(schedule.value.length - 1, 'shipmentDate', true));
+  if (count === 1) {
+    void nextTick(() => scheduleGridRef.value?.focusCell(schedule.value.length - 1, 'shipmentDate', true));
+  }
 };
 
 

@@ -1,4 +1,4 @@
-Конспект для нового чата (вставить первым сообщением)
+
 Проект: документ «Приход из производства» на AG Grid + Vue 3
 Стек: Vue 3.4/3.5 + <script setup lang="ts">, AG Grid Community 32/33 (ag-grid-vue3), Element Plus, Pinia, Vite.
 
@@ -72,15 +72,13 @@ searchOperations пишет в materials_list — реальный баг, ко�
 Легаси-долг: 403 без throw (код продолжает выполнение), alert в handleError/мутирующих методах, doLogin бросает строку, опечатка changePasswor (согласованно в store и api), мёртвые закомментированные блоки измерений, production_report_data никогда не пишется.
 fetchProductionGraphData при неизвестном type возвращает undefined вместо throw.
 Согласованность loading (методы только сбрасывают в finally без установки true); долгосрочно — счётчик запросов.
-frontend-типы:
 
-slice_date?: date → string (ошибка компиляции).
-IStock объявлен дважды.
-IOpertion → IOperation (+ перевести ссылки).
-Индексные сигнатуры IMaterialsData/ISelectionData противоречат строковым полям → [key: string]: number | string.
-pr_doc_id ослабить до number | null; сверить shape_options в живом ответе /receipt/meta (id/name или shape_id/shape_name) и подправить тип ITareOption[] → IMetaOption[] при необходимости.
-material_id в IReceiptDocItem — сверить с реальностью (number vs string).
-Порядок второго прохода
-Прогнать чек-лист «открытых замечаний» по свежему коду — собрать фактические статусы.
-Повторный осмотр изменённых мест (диалог, форматтеры, редакторы) на регрессии и новые находки.
-Дозагрузить в чат то, чего не было в бандле: конец api.ts, объявления frontend.*, свежие версии исправленных файлов.
+Исправлено 2026-12-17 (в рамках закрытия высоты/скролла):
+- В DocTableToolbar эмит add-rows существовал, но ReceiptDoc его не слушал — «Добавить
+  несколько строк» молча не работал. Заведён @add-rows="addRowsAndFocus".
+- Асимметрия фокуса: одиночная строка — focusCell в gross; массовая вставка — без
+  автофокуса (единое правило для приёмки/контракта/отгрузки).
+- App.vue переведён на el-container + el-main с flex-высотой: приёмка впервые стала
+  честно полновысотной (ранее 796px при окне 1080 — маскировалось контентом).
+- Скроллер страницы — el-main (правка в FRONTEND_STYLE_GUIDE, разделы 10–12).
+

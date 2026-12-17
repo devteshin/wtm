@@ -5,7 +5,15 @@ import { useReceiptMetaStore, type MetaKey } from '@/storeReceiptMeta';
 import { formatTwoDecimal } from '@/utils/numberFormat';
 import { startOfToday, formatIsoDate } from '@/utils/dateFormat'
 
-export const RECEIPT_DOC_TYPE = 1;
+export const DOC_TYPE_SUPPLIER = 0;    // приход от поставщика / перемещение
+export const DOC_TYPE_PRODUCTION = 1;  // приём из производства
+export type ReceiptDocType = typeof DOC_TYPE_SUPPLIER | typeof DOC_TYPE_PRODUCTION;
+
+// Это системный enum, а не справочник из меты — держим статично в конфиге
+export const DOC_TYPE_OPTIONS: { id: ReceiptDocType; name: string }[] = [
+  { id: DOC_TYPE_SUPPLIER, name: 'Приход от поставщика / перемещение' },
+  { id: DOC_TYPE_PRODUCTION, name: 'Приём из производства' },
+];
 
 export type ReceiptRow = {
   id: number;                    // локальный, для грида (emptyRow)
@@ -17,11 +25,12 @@ export type ReceiptRow = {
   gross: number | null;
   net: number | null;
   tareKind: number | null;       // tare_type_id
-  nextOperationFlag: number | null;
+  nextOperationFlag: boolean;
 };
 
 export type ReceiptDocData = {
   id?: number; 
+  docType: ReceiptDocType;
   docNum: string;
   docDate: string;
   supplierId: number | null;
@@ -33,8 +42,9 @@ export type ReceiptDocData = {
   warehouseId: number | null;
 };
 
-export const createDoc = (): ReceiptDocData => ({
+export const createDoc = (docType: ReceiptDocType = DOC_TYPE_SUPPLIER): ReceiptDocData => ({
   id: undefined,
+  docType,
   docNum: '',
   docDate: formatIsoDate(startOfToday()),
   supplierId: null, supplierWhId: null,
@@ -46,7 +56,7 @@ let rowSeq = 0;
 export const emptyRow = (): ReceiptRow => ({
   id: ++rowSeq,
   material: null, materialKind: null, materialGroup: null, tareNum: null, tareMark: null,
-  gross: null, net: null, tareKind: null, nextOperationFlag: null,
+  gross: null, net: null, tareKind: null, nextOperationFlag: false,
 });
 
 const meta = useReceiptMetaStore();
@@ -63,6 +73,7 @@ export const nameOf = (key: MetaKey, id: number | null | undefined): string =>
  */
 const assertKeys = (fields: HeaderFieldDef[]): HeaderFieldDef[] => {
   const known = new Set<string>(meta.keys());
+  if (!known.size) return fields;   // мета ещё не загружена — проверим после load()
   for (const f of fields) {
     if (f.type === 'select' && f.meta && !known.has(f.meta)) {
       throw new Error(`headerFields: неизвестный ключ справочника "${f.meta}"`);
@@ -71,20 +82,34 @@ const assertKeys = (fields: HeaderFieldDef[]): HeaderFieldDef[] => {
   return fields;
 };
 
-export const headerFields: HeaderFieldDef[] = assertKeys([
-  { prop: 'docNum',     label: 'Номер документа', type: 'text', span: 12, placeholder: 'номер документа' },
-  { prop: 'docDate',    label: 'Дата документа',  type: 'date', span: 12 },
-  { prop: 'supplierId',   label: 'Поставщик',        type: 'select', meta: 'suppliers' },
-  { prop: 'supplierWhId', label: 'Склад-поставщик',  type: 'select', meta: 'supplierWhs' },
-  { prop: 'materialId',   label: 'Материал',         type: 'select', meta: 'materials' },
-  { prop: 'vehicle',    label: 'Автомобиль', type: 'text', span: 12, placeholder: 'гос.номер автомобиля' },
-  { prop: 'brand',      label: 'Марка',      type: 'text', span: 12, placeholder: 'марка атомобиля' },
-  { prop: 'driver',     label: 'Водитель',   type: 'text', placeholder: 'ФИО водителя' },
-  { prop: 'operationId', label: 'Операция', type: 'select', meta: 'operations' },
-  { prop: 'warehouseId', label: 'Склад',    type: 'select', meta: 'warehouses' },
-]);
+export function headerFields(
+  doc: ReceiptDocData,
+  opts: { lockType?: boolean; lockRequisites?: boolean } = {},
+): HeaderFieldDef[] {
+  const isProd = doc.docType === DOC_TYPE_PRODUCTION;
+  const lockReq = opts.lockRequisites === true;
 
-export const columns: DocColDef<ReceiptRow>[] = [
+  return assertKeys([
+    { prop: 'docNum',  label: 'Номер документа', type: 'text', span: 12, placeholder: 'номер документа' },
+    { prop: 'docDate', label: 'Дата документа',  type: 'date', span: 12 },
+    { prop: 'docType', label: 'Тип документа', type: 'select',
+      options: DOC_TYPE_OPTIONS.map((o) => ({ ...o })),
+      clearable: false,
+      disabled: opts.lockType === true || !!doc.id },
+    { prop: 'supplierId',   label: 'Поставщик',       type: 'select', meta: 'suppliers',
+      hidden: isProd, disabled: doc.supplierWhId != null },
+    { prop: 'supplierWhId', label: 'Склад-поставщик', type: 'select', meta: 'supplierWhs',
+      hidden: isProd, disabled: doc.supplierId != null },
+    { prop: 'materialId', label: 'Материал', type: 'select', meta: 'materials' },
+    { prop: 'vehicle', label: 'Автомобиль', type: 'text', span: 12, placeholder: 'гос.номер автомобиля', hidden: isProd },
+    { prop: 'brand',   label: 'Марка',      type: 'text', span: 12, placeholder: 'марка автомобиля',     hidden: isProd },
+    { prop: 'driver',  label: 'Водитель',   type: 'text', placeholder: 'ФИО водителя',              hidden: isProd },
+    { prop: 'operationId', label: 'Операция', type: 'select', meta: 'operations', disabled: lockReq },
+    { prop: 'warehouseId', label: 'Склад',    type: 'select', meta: 'warehouses', disabled: lockReq },
+  ]);
+}
+
+export const baseColumns: DocColDef<ReceiptRow>[] = [
   {
     field: 'material', headerName: 'Материал',
     flex: 3,
@@ -144,6 +169,23 @@ export const columns: DocColDef<ReceiptRow>[] = [
   },
 ];
 
+const EmptyCellRenderer = (): string => ''; // рендерит пустую ячейку
+
+const nextOpColumn: DocColDef<ReceiptRow> = {
+  field: 'nextOperationFlag',
+  headerName: 'След. операция',
+  maxWidth: 130,
+  editable: true,
+  cellRenderer: 'agCheckboxCellRenderer',
+  cellEditor: 'agCheckboxCellEditor',
+  cellRendererSelector: (params) =>
+      params.node.rowPinned ? { component: EmptyCellRenderer } : undefined,
+};
+
+export function columns(docType: ReceiptDocType): DocColDef<ReceiptRow>[] {
+  return docType === DOC_TYPE_PRODUCTION ? [...baseColumns, nextOpColumn] : baseColumns;
+}
+
 /** Бизнес-проверки перед проведением. Возвращают список сообщений. */
 export function validateDoc(doc: ReceiptDocData, rows: ReceiptRow[]): string[] {
   const errors: string[] = [];
@@ -163,7 +205,18 @@ export function validateDoc(doc: ReceiptDocData, rows: ReceiptRow[]): string[] {
 
   for (const r of filled) {
   if (r.tareNum === null) errors.push(`Строка ${r.id}: не указан номер тары`);
-}
+  }
+
+  if (!doc.warehouseId) errors.push('Не указан склад');
+
+  if (doc.docType === DOC_TYPE_PRODUCTION) {
+    if (!doc.operationId) errors.push('Не указана операция');
+  } else {
+    const hasSupplier = doc.supplierId != null;
+    const hasWhFrom = doc.supplierWhId != null;
+    if (hasSupplier && hasWhFrom) errors.push('Укажите только один реквизит: поставщика или склад-поставщик');
+    else if (!hasSupplier && !hasWhFrom) errors.push('Укажите поставщика или склад-поставщик');
+  }
 
   return errors;
 }

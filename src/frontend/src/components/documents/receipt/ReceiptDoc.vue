@@ -6,6 +6,7 @@
         <DocTableToolbar
           :selected-count="gridRef?.selectedCount ?? 0"
           @add-row="addRowAndFocus"
+          @add-rows="addRowsAndFocus"
           @remove-selected="removeSelected"
           @fill-down="fillDown"
         >
@@ -14,13 +15,14 @@
           </template>
         </DocTableToolbar>
 
-        <DocGrid ref="gridRef" v-model:rows="rows" :columns="columns"
-                 :totals-row="totalsRow" :create-row="emptyRow"
-                 @cell-changed="recomputeTotals" />
+          <DocGrid ref="gridRef" v-model:rows="rows" :columns="cols"
+                  :totals-row="totalsRow" :create-row="emptyRow"
+                  @cell-changed="recomputeTotals" />
+
       </el-splitter-panel>
 
       <el-splitter-panel class="right-panel" size="600px" min-size="30">
-        <DocHeaderForm v-model="doc" :fields="headerFields">
+        <DocHeaderForm v-model="doc" :fields="fields">
           <template #actions>
             <div class="form-actions">
               <el-button @click="onOpen">Открыть</el-button>
@@ -67,7 +69,8 @@ import DocTableToolbar from '@/components/doc-grid/DocTableToolbar.vue';
 import SeriesFillPanel from './fill/SeriesFillPanel.vue';
 import {
   columns, headerFields, emptyRow, createDoc, validateDoc,
-  type ReceiptRow, type ReceiptDocData, nameOf
+  type ReceiptRow, type ReceiptDocData, nameOf,
+  ReceiptDocType, DOC_TYPE_SUPPLIER, DOC_TYPE_PRODUCTION
 } from './receipt.config';
 import type { DocGridApi } from '@/components/doc-grid/types';
 import type { SeriesFillPayload } from '../shared/fill-panel.js';
@@ -81,11 +84,28 @@ const meta = useReceiptMetaStore();
 const appStore = useApplicationStore();
 const api = appStore.api;
 
+const props = defineProps<{
+  presetDocType?: ReceiptDocType;  // предустановленный тип (режим оператора)
+  lockType?: boolean;              // тип нельзя переключать
+  presetWarehouseId?: number;      // склад передан снаружи — read-only
+  presetOperationId?: number;      // операция передана снаружи — read-only
+}>();
+
+const doc = ref<ReceiptDocData>({
+  ...createDoc(props.presetDocType ?? DOC_TYPE_SUPPLIER),
+  warehouseId: props.presetWarehouseId ?? null,
+  operationId: props.presetOperationId ?? null,
+});
+
+const fields = computed(() => headerFields(doc.value, {
+  lockType: props.lockType,
+  lockRequisites: props.presetWarehouseId != null || props.presetOperationId != null,
+}));
+const cols = computed(() => columns(doc.value.docType));
+
+
 onMounted(meta.load);
 provide(DOC_OPTIONS, (key) => meta.options(key as MetaKey));
-
-// ---------- шапка ----------
-const doc = ref<ReceiptDocData>(createDoc());
 
 // ---------- табличная часть: зеркало DocGrid через v-model ----------
 const rows = ref<ReceiptRow[]>([]);
@@ -120,10 +140,39 @@ const recomputeTotals = (): void => {
 watch(rows, recomputeTotals);   // структурные изменения (update:rows)
                                 // правки ячеек (в т.ч. протягивание) приходят @cell-changed
 
+// смена типа нового документа: чистим чужие реквизиты
+watch(() => doc.value.docType, (t) => {
+  if (doc.value.id != null) return;      // загруженный документ не трогаем
+  if (t === DOC_TYPE_PRODUCTION) {
+    doc.value.supplierId = null;
+    doc.value.supplierWhId = null;
+    doc.value.vehicle = ''; doc.value.brand = ''; doc.value.driver = '';
+  }
+});
+
+// XOR: заполнили одно — второе очищается (только в новом документе)
+watch(() => doc.value.supplierId,   (v) => {
+  if (doc.value.id != null) return;
+  if (v != null) doc.value.supplierWhId = null;
+});
+watch(() => doc.value.supplierWhId, (v) => {
+  if (doc.value.id != null) return;
+  if (v != null) doc.value.supplierId = null;
+});
+
+
 const addRowAndFocus = (): void => {
   gridRef.value?.appendRows([emptyRow()]);
   void nextTick(() => gridRef.value?.focusCell(rows.value.length - 1, 'gross', true));
 };
+
+const addRowsAndFocus = (count = 1): void => {
+  gridRef.value?.appendRows(Array.from({ length: count }, () => emptyRow()));
+  if (count === 1) {
+    void nextTick(() => gridRef.value?.focusCell(rows.value.length - 1, 'gross', true));
+  }
+};
+
 
 const fillDown = (): void => {
   if (!gridRef.value?.fillDown()) {
@@ -223,7 +272,11 @@ const onSave = async (): Promise<void> => {
 const onClear = (): void => {
   // пакетная модель: серверу ничего не уходит — только локальный сброс
   gridRef.value?.clearAll();
-  doc.value = createDoc();
+  doc.value = {
+    ...createDoc(props.presetDocType ?? DOC_TYPE_SUPPLIER),
+    warehouseId: props.presetWarehouseId ?? null,
+    operationId: props.presetOperationId ?? null,
+  };
 };
 
 const onDeleteDoc = (): void => {
