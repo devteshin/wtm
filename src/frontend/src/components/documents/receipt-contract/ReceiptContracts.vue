@@ -24,16 +24,18 @@
       @open-new-shipment-document="openNewShipmentDoc" />
 
       <div v-if="view === 'card' && shipmentDocOpen" class="shipment-doc-layer">
+
         <ContractShipmentDoc :key="shipmentDocId"
           :contract-doc-id="cardDocId" :doc-id="shipmentDocId"
-          @saved="onShipmentDocSaved" @close="shipmentDocOpen = false" />
+          @saved="onShipmentDocSaved" @close="closeShipmentDoc" />
+
       </div>
 
   </div>
 </template>
 
 <script setup lang="ts">
-import { ref } from 'vue';
+import { nextTick, ref } from 'vue';
 import ReceiptContractPortfolio from '@/components/documents/receipt-contract/ReceiptContractPortfolio.vue';
 import ReceiptContractCard from '@/components/documents/receipt-contract/ReceiptContractCard.vue';
 import ReceiptContractSchedule from '@/components/documents/receipt-contract/ReceiptContractSchedule.vue';
@@ -75,15 +77,28 @@ const switchTo = (id: ScreenView): void => {
 const shipmentDocOpen = ref(false);
 const shipmentDocId = ref(0);
 
-const openShipmentDocument = (id: number): void => {
+// скроллер страницы — el-main (см. правку скролла); позицию карточки
+// запоминаем перед уходом в документ и возвращаем на место при закрытии
+const mainEl = (): HTMLElement | null =>
+  document.querySelector('.el-main');
+
+let savedScrollTop = 0;
+
+const openShipmentDoc = (id: number): void => {
+  savedScrollTop = mainEl()?.scrollTop ?? 0;
   shipmentDocId.value = id;
   shipmentDocOpen.value = true;
+  // документ всегда открывается сверху, возврат — к списку отгрузок
+  void nextTick(() => mainEl()?.scrollTo({ top: 0 }));
 };
 
-const openNewShipmentDoc = (): void => {
-  shipmentDocId.value = 0;
-  shipmentDocOpen.value = true;
+const closeShipmentDoc = (): void => {
+  shipmentDocOpen.value = false;
+  void nextTick(() => mainEl()?.scrollTo({ top: savedScrollTop }));
 };
+
+const openShipmentDocument = (id: number): void => openShipmentDoc(id);
+const openNewShipmentDoc = (): void => openShipmentDoc(0);
 
 // отгрузка сохранена: перечитываем контракт, пока карточка скрыта, —
 // к возврату список отгрузок и сводки уже свежие
@@ -105,11 +120,11 @@ const onShipmentDocSaved = (): void => {
 
 .page-portfolio, .page-schedule { max-width: 1080px; }
 .page-card {
+  width: 100%;          /* flex-родитель + margin auto гасят stretch — ширина уйдёт в fit-content */
   max-width: 1440px;
-  flex: 1 1 auto;    /* обёртка — flex-контейнер */
-  height: 100%;      /* обёртка — обычный блок с высотой */
+  flex: 1 1 auto;
   min-height: 0;
-  overflow-y: auto;  /* сама карточка длиннее вьюпорта — скроллится внутри */
+  min-width: 0;
 }
 
 .shipment-doc-layer {

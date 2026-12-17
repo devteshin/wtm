@@ -259,7 +259,6 @@ const autoRefreshTick = (): void => {
 .cards-scroll {
   flex: 1;
   min-height: 0;          
-  overflow-y: auto;
   display: flex;
   flex-wrap: wrap;
   align-content: flex-start;

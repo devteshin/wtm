@@ -1,13 +1,16 @@
 <template>
+  <el-container class="app-shell">
     <el-header v-if="isAuth">
-        <HeaderApp />
+      <HeaderApp />
     </el-header>
     <el-main>
-        <router-view v-slot="{ Component }">
-            <component :is="Component" />
-        </router-view>
+      <router-view v-slot="{ Component }">
+        <component :is="Component" />
+      </router-view>
     </el-main>
+  </el-container>
 </template>
+
 <script setup lang="ts">
 import HeaderApp from "@/components/HeaderApp.vue";
 import useApplicationStore from "@/store";
