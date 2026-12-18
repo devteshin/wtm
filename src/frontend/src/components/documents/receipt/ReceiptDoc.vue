@@ -201,6 +201,7 @@ const onOpen = async (): Promise<void> => {
   opening.value = true;
   try {
     const res = await api.fetchReceiptDoc({ doc_number: docNumber });
+    console.log('received docs:', res);
     if (!res.docs.length) {
       ElMessage.warning('Документ не найден');
       return;

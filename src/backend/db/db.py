@@ -460,7 +460,7 @@ async def select_receipt_docs(conn: Connection, doc_id: int | None, doc_number: 
 
     q_docs = """
         SELECT id, doc_number, doc_date, operation AS operation_id, car_number,
-               car_brand, car_driver, stock, stock_from, arrival_doc_type,
+               car_brand, car_driver, stock, stock_from, arrival_doc_type AS doc_type,
                supplier_id, pr_doc_id
         FROM arrival_doc
     """
