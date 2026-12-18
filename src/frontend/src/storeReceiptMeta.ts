@@ -7,16 +7,26 @@ export type MetaKey =
   | 'materials' | 'warehouses' | 'supplierWhs' | 'suppliers'
   | 'operations' | 'materialKinds' | 'materialGroups' | 'tareKinds';
 
-const EMPTY: Record<MetaKey, frontend.IMetaOption[]> = {
-  materials: [], warehouses: [], supplierWhs: [], suppliers: [],
-  operations: [], materialKinds: [], materialGroups: [], tareKinds: [],
-};
-
 export const useReceiptMetaStore = defineStore('receipt_meta', () => {
   const appStore = useApplicationStore();
   const api = appStore.api;
 
-  const lists = ref<Record<MetaKey, frontend.IMetaOption[]>>({ ...EMPTY });
+  interface MetaLists {
+    materials:      frontend.IMetaOption[];
+    warehouses:     frontend.IMetaOption[];
+    supplierWhs:    frontend.IMetaOption[];
+    suppliers:      frontend.IMetaOption[];
+    operations:     frontend.IMetaOption[];
+    materialKinds:  frontend.IMetaOption[];
+    materialGroups: frontend.IMetaOption[];
+    tareKinds:      frontend.ITareOption[];   
+  }
+
+  const lists = ref<MetaLists>({
+    materials: [], warehouses: [], supplierWhs: [], suppliers: [],
+    operations: [], materialKinds: [], materialGroups: [], tareKinds: []
+  });
+
   const loading = ref(false);
   const loaded = ref(false);
   const error = ref<string | null>(null);

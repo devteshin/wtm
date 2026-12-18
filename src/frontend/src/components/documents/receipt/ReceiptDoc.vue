@@ -17,7 +17,7 @@
 
           <DocGrid ref="gridRef" v-model:rows="rows" :columns="cols"
                   :totals-row="totalsRow" :create-row="emptyRow"
-                  @cell-changed="recomputeTotals" />
+                  @cell-changed="onCellChanged" />
 
       </el-splitter-panel>
 
@@ -68,6 +68,7 @@
 <script setup lang="ts">
 import { ref, computed, watch, nextTick, onMounted } from 'vue';
 import { ElMessage, ElMessageBox } from 'element-plus';
+import type { CellValueChangedEvent } from 'ag-grid-community';
 import DocGrid from '@/components/doc-grid/DocGrid.vue';
 import DocHeaderForm from '@/components/doc/DocHeaderForm.vue';
 import DocTableToolbar from '@/components/doc-grid/DocTableToolbar.vue';
@@ -130,6 +131,28 @@ const onFillSeries = ({ startNumber, count }: SeriesFillPayload): void => {
   gridRef.value?.appendRows(newRows);
   // курсор сразу в вес первой строки серии — как было при «Добавить серию»
   void nextTick(() => gridRef.value?.focusCell(firstIdx, 'gross', true));
+};
+
+/** нетто — расчётное: брутто минус вес тары вида тары строки */
+function recomputeNet(r: ReceiptRow): void {
+  const tw = r.tareKind != null ? (tareWeightById.value.get(r.tareKind) ?? null) : null;
+  r.net = r.gross != null && tw != null
+    ? r.gross - tw
+    : null;
+}
+
+const onCellChanged = (info: CellValueChangedEvent): void => {
+  const field = info.colDef.field ?? info.colDef.colId;
+  const weightTouched = field === 'gross' || field === 'tareKind' || field === 'net';
+  if (weightTouched) recomputeNet(info.data as ReceiptRow);
+  recomputeTotals();
+  if (weightTouched) {
+    gridRef.value?.getApi()?.refreshCells({
+      rowNodes: info.node ? [info.node] : undefined,
+      columns: ['net'],
+      force: true,
+    });
+  }
 };
 
 const recomputeTotals = (): void => {
@@ -216,6 +239,12 @@ const addRowsAndFocus = (count = 1): void => {
   }
 };
 
+const tareWeightById = computed(() => {
+  const m = new Map<number, number>();
+  for (const t of meta.lists.tareKinds) m.set(t.id, t.tare_weight);
+  return m;
+});
+
 
 const fillDown = (): void => {
   if (!gridRef.value?.fillDown()) {
@@ -244,7 +273,6 @@ const onOpen = async (): Promise<void> => {
   opening.value = true;
   try {
     const res = await api.fetchReceiptDoc({ doc_number: docNumber });
-    console.log('res', res);
     if (!res.docs.length) {
       ElMessage.warning('Документ не найден');
       return;

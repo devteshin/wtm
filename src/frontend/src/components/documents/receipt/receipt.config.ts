@@ -155,7 +155,7 @@ export const baseColumns: DocColDef<ReceiptRow>[] = [
   },
   {
     field: 'net', headerName: 'Вес нетто', type: 'rightAligned',
-    cellEditor: 'agNumberCellEditor', cellEditorParams: { precision: 2 },
+    editable: false,
     valueFormatter: (p) => formatTwoDecimal((p as { value: number | null }).value),
   },
   {

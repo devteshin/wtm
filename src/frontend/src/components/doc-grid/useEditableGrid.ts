@@ -50,6 +50,19 @@ export function useEditableGrid<T extends { id: number | string }>(options: Opti
   const colDefOf = (colId: string): DocColDef<T> | undefined =>
     options.columns.value.find((c) => c.field === colId);
 
+  /** редактируемость колонки в строке — та же семантика, что у canEdit в DocGrid:
+      нет правила или true — редактируется; функция — решает она; false — нет */
+  const isColEditable = (colId: string, rowIndex: number): boolean => {
+    const def = colDefOf(colId);
+    if (!def) return false;
+    if (def.editable === undefined || def.editable === true) return true;
+    if (def.editable === false) return false;
+    const node = api?.getDisplayedRowAtIndex(rowIndex) ?? null;
+    if (!node || node.rowPinned) return false;
+    return def.editable({ node, data: node.data, colDef: def, rowIndex } as never);
+  };
+
+
   const getApi = (): GridApi | null => api;
 
   const resetAnchor = (): void => {
@@ -74,8 +87,9 @@ export function useEditableGrid<T extends { id: number | string }>(options: Opti
   const onCellFocused = (e: CellFocusedEvent): void => {
     const colId = colIdOf(e.column);
     if (e.rowIndex == null || !colId) return;
-    if (colId === SELECTION_COL_ID) return;              // чекбоксы — не якорь
-    if (e.rowIndex >= options.rows.value.length) return; // pinned-строка не якорь
+    if (colId === SELECTION_COL_ID) return;
+    if (e.rowIndex >= options.rows.value.length) return;
+    if (!isColEditable(colId, e.rowIndex)) { resetAnchor(); return; }   // ← новое
     anchor = { rowIndex: e.rowIndex, colId };
     requestAnimationFrame(repositionHandle);
   };
@@ -271,6 +285,7 @@ export function useEditableGrid<T extends { id: number | string }>(options: Opti
     const dir = toRow >= fromRow ? 1 : -1;
 
     for (let i = fromRow + dir; i !== toRow + dir; i += dir) {
+      if (!isColEditable(colId, i)) continue;
       const node = api.getDisplayedRowAtIndex(i);
       if (!node || node.rowPinned) break;        // в итоговую строку не пишем
       const value =
