@@ -30,6 +30,11 @@
               <el-button @click="onClear">Очистить</el-button>
               <el-button type="danger" plain @click="onDeleteDoc">Удалить</el-button>
             </div>
+
+            <el-checkbox v-if="doc.docType === DOC_TYPE_PRODUCTION" v-model="useNextOpFlag" class="next-op-flag">
+              Управлять передачей на следующий этап
+            </el-checkbox>
+
           </template>
         </DocHeaderForm>
       </el-splitter-panel>
@@ -62,7 +67,7 @@
 
 <script setup lang="ts">
 import { ref, computed, watch, nextTick, onMounted } from 'vue';
-import { ElMessage } from 'element-plus';
+import { ElMessage, ElMessageBox } from 'element-plus';
 import DocGrid from '@/components/doc-grid/DocGrid.vue';
 import DocHeaderForm from '@/components/doc/DocHeaderForm.vue';
 import DocTableToolbar from '@/components/doc-grid/DocTableToolbar.vue';
@@ -90,6 +95,8 @@ const props = defineProps<{
   presetWarehouseId?: number;      // склад передан снаружи — read-only
   presetOperationId?: number;      // операция передана снаружи — read-only
 }>();
+
+const useNextOpFlag = ref(false);
 
 const doc = ref<ReceiptDocData>({
   ...createDoc(props.presetDocType ?? DOC_TYPE_SUPPLIER),
@@ -140,15 +147,47 @@ const recomputeTotals = (): void => {
 watch(rows, recomputeTotals);   // структурные изменения (update:rows)
                                 // правки ячеек (в т.ч. протягивание) приходят @cell-changed
 
-// смена типа нового документа: чистим чужие реквизиты
-watch(() => doc.value.docType, (t) => {
-  if (doc.value.id != null) return;      // загруженный документ не трогаем
+/** docType меняется программно (загрузка/очистка документа) — watch не реагирует */
+let applyingDoc = false;
+let revertingType = false;
+
+watch(() => doc.value.docType, async (newType, oldType) => {
+  if (applyingDoc || revertingType) return;
+  if (newType === oldType) return;
+
+  // новый документ — тихая чистка чужих реквизитов, как было
+  if (doc.value.id == null) {
+    cleanupRequisites(newType);
+    return;
+  }
+
+  // существующий — подтверждение с честным предупреждением
+  try {
+    await ElMessageBox.confirm(
+      'Тип документа изменён. Реквизиты прежнего типа (поставщик/операция и пр.) будут очищены при сохранении. Продолжить?',
+      'Смена типа документа',
+      { confirmButtonText: 'Изменить', cancelButtonText: 'Оставить прежний', type: 'warning' },
+    );
+  } catch {
+    revertingType = true;
+    doc.value.docType = oldType;   // отказ — откат селекта
+    void nextTick(() => { revertingType = false; });
+    return;
+  }
+  cleanupRequisites(newType);
+});
+
+/** чистка реквизитов, не относящихся к новому типу */
+function cleanupRequisites(t: ReceiptDocType): void {
   if (t === DOC_TYPE_PRODUCTION) {
     doc.value.supplierId = null;
     doc.value.supplierWhId = null;
     doc.value.vehicle = ''; doc.value.brand = ''; doc.value.driver = '';
+  } else {
+    doc.value.operationId = null;
+    useNextOpFlag.value = false;   // колонка запрета вне контекста типа «поставщик»
   }
-});
+}
 
 // XOR: заполнили одно — второе очищается (только в новом документе)
 watch(() => doc.value.supplierId,   (v) => {
@@ -158,6 +197,10 @@ watch(() => doc.value.supplierId,   (v) => {
 watch(() => doc.value.supplierWhId, (v) => {
   if (doc.value.id != null) return;
   if (v != null) doc.value.supplierId = null;
+});
+
+watch(useNextOpFlag, (v) => {
+  gridRef.value?.getApi()?.setColumnsVisible(['nextOperationFlag'], v);
 });
 
 
@@ -201,7 +244,7 @@ const onOpen = async (): Promise<void> => {
   opening.value = true;
   try {
     const res = await api.fetchReceiptDoc({ doc_number: docNumber });
-    console.log('received docs:', res);
+    console.log('res', res);
     if (!res.docs.length) {
       ElMessage.warning('Документ не найден');
       return;
@@ -216,14 +259,18 @@ const onOpen = async (): Promise<void> => {
   } finally {
     opening.value = false;
   }
+
 };
 
 function applyDoc(d: frontend.IReceiptDoc): void {
   const { header, rows: loadedRows } = docToState(d);
+  applyingDoc = true;
   doc.value = header;
   gridRef.value?.clearAll();
   gridRef.value?.appendRows(loadedRows);
   pickDocs.value = null;
+  useNextOpFlag.value = loadedRows.some((r) => r.nextOperationFlag);
+  void nextTick(() => { applyingDoc = false; });
 }
 
 const pickOpen = computed({
@@ -272,12 +319,15 @@ const onSave = async (): Promise<void> => {
 
 const onClear = (): void => {
   // пакетная модель: серверу ничего не уходит — только локальный сброс
+  applyingDoc = true;
   gridRef.value?.clearAll();
   doc.value = {
     ...createDoc(props.presetDocType ?? DOC_TYPE_SUPPLIER),
     warehouseId: props.presetWarehouseId ?? null,
     operationId: props.presetOperationId ?? null,
   };
+  useNextOpFlag.value = false;
+  void nextTick(() => { applyingDoc = false; });
 };
 
 const onDeleteDoc = (): void => {
@@ -324,4 +374,11 @@ const onDeleteDoc = (): void => {
   gap: 8px;
   margin-top: 8px;
 }
+
+.next-op-flag {
+  display: flex;          /* с блока — на всю ширину панели, не в строку к кнопкам */
+  margin-top: 10px;
+}
+
+
 </style>

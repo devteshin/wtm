@@ -59,7 +59,7 @@ onMounted(() => {
     // правка по клавише: ag-grid глотает первый символ и отдаёт его
     // редактору через eventKey — вводим в инпут, встроенный фильтр сработает
     const key = props.params.eventKey;
-    if (key) {
+    if (key && key.length === 1) {
       input.value = key;
       input.dispatchEvent(new Event('input', { bubbles: true }));
     }

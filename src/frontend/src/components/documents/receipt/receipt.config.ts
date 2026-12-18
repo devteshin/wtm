@@ -95,12 +95,11 @@ export function headerFields(
     { prop: 'docType', label: 'Тип документа', type: 'select',
       options: DOC_TYPE_OPTIONS.map((o) => ({ ...o })),
       clearable: false,
-      disabled: opts.lockType === true || !!doc.id },
+      disabled: opts.lockType === true },
     { prop: 'supplierId',   label: 'Поставщик',       type: 'select', meta: 'suppliers',
       hidden: isProd, disabled: doc.supplierWhId != null },
     { prop: 'supplierWhId', label: 'Склад-поставщик', type: 'select', meta: 'supplierWhs',
       hidden: isProd, disabled: doc.supplierId != null },
-    { prop: 'materialId', label: 'Материал', type: 'select', meta: 'materials' },
     { prop: 'vehicle', label: 'Автомобиль', type: 'text', span: 12, placeholder: 'гос.номер автомобиля', hidden: isProd },
     { prop: 'brand',   label: 'Марка',      type: 'text', span: 12, placeholder: 'марка автомобиля',     hidden: isProd },
     { prop: 'driver',  label: 'Водитель',   type: 'text', placeholder: 'ФИО водителя',              hidden: isProd },
@@ -175,6 +174,7 @@ const nextOpColumn: DocColDef<ReceiptRow> = {
   field: 'nextOperationFlag',
   headerName: 'Запрет',
   headerTooltip: 'Запрет передачи на следующий этап (по умолчанию — разрешено)',
+  hide: true,          // ← исходно скрыта; watch управляет видимостью
   maxWidth: 90,
   editable: (params) => !params.node.rowPinned,
   cellRenderer: 'agCheckboxCellRenderer',
@@ -195,8 +195,18 @@ export function validateDoc(doc: ReceiptDocData, rows: ReceiptRow[]): string[] {
   if (!filled.length) errors.push('Табличная часть пуста');
   if (!doc.docNum.trim()) errors.push('Не указан номер документа');
 
-  const nums = filled.map((r) => r.tareNum).filter((v): v is number => v !== null);
-  if (new Set(nums).size !== nums.length) errors.push('Номера тар повторяются');
+  const byMaterial = new Map<number, number[]>();           // material_id → номера тар
+  for (const r of filled) {
+    if (r.tareNum === null || r.material === null) continue;
+    const list = byMaterial.get(r.material) ?? [];
+    list.push(r.tareNum);
+    byMaterial.set(r.material, list);
+  }
+  for (const [material, nums] of byMaterial) {
+    if (new Set(nums).size !== nums.length) {
+      errors.push(`Материал ${nameOf('materials', material)}: номера тар повторяются`);
+    }
+  }
 
   for (const r of filled) {
     if (r.net !== null && r.gross !== null && r.net > r.gross) {

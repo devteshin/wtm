@@ -49,7 +49,7 @@ onMounted(() => {
     input.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true }));
 
     const key = props.params.eventKey;
-    if (key) {
+    if (key && key.length === 1) {
       input.value = key;
       input.dispatchEvent(new Event('input', { bubbles: true }));
     }

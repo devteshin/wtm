@@ -530,7 +530,7 @@ async def save_receipt_doc(conn, payload: dict) -> dict:
             rows = [
                 (
                     r["material_id"], r["tare_id"], r["tare_mark"], r["tare_type"],
-                    r["material_group_id"], r["shape_ids"], 1,
+                    r["material_group"], r["shape"], 1,
                     r["gross_weight"], r["net_weight"],
                     r["gross_weight"], r["net_weight"],
                     r["gross_weight"], r["net_weight"],

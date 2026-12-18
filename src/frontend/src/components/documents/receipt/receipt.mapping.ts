@@ -38,7 +38,7 @@ export function docToState(doc: frontend.IReceiptDoc): {
     row.gross = item.gross_weight ?? null;
     row.net = item.net_weight ?? null;
     row.tareKind = item.tare_type_id || null;
-    row.nextOperationFlag = Number(item.next_operation_flag) === 0;
+    row.nextOperationFlag = item.next_operation_flag === 0;
     return row;
   });
 
