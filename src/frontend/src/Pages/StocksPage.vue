@@ -51,6 +51,7 @@ onMounted(async () => {
 
 <style scoped>
 .stock-picker {
+  width: 100%;
   max-width: 720px;
   margin: 40px auto 0;
   padding: 0 16px;

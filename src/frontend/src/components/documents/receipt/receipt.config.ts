@@ -173,13 +173,14 @@ const EmptyCellRenderer = (): string => ''; // рендерит пустую я�
 
 const nextOpColumn: DocColDef<ReceiptRow> = {
   field: 'nextOperationFlag',
-  headerName: 'След. операция',
-  maxWidth: 130,
-  editable: true,
+  headerName: 'Запрет',
+  headerTooltip: 'Запрет передачи на следующий этап (по умолчанию — разрешено)',
+  maxWidth: 90,
+  editable: (params) => !params.node.rowPinned,
   cellRenderer: 'agCheckboxCellRenderer',
   cellEditor: 'agCheckboxCellEditor',
   cellRendererSelector: (params) =>
-      params.node.rowPinned ? { component: EmptyCellRenderer } : undefined,
+    params.node.rowPinned ? { component: EmptyCellRenderer } : undefined,
 };
 
 export function columns(docType: ReceiptDocType): DocColDef<ReceiptRow>[] {

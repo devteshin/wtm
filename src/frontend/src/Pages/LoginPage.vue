@@ -79,6 +79,7 @@ onMounted(async () => {
 
 <style scoped>
 .login-page {
+   width: 100%;
   max-width: 400px;
   margin: 20vh auto 0;
   padding: 0 16px;

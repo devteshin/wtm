@@ -38,7 +38,7 @@ export function docToState(doc: frontend.IReceiptDoc): {
     row.gross = item.gross_weight ?? null;
     row.net = item.net_weight ?? null;
     row.tareKind = item.tare_type_id || null;
-    row.nextOperationFlag = !!item.next_operation_flag;
+    row.nextOperationFlag = Number(item.next_operation_flag) === 0;
     return row;
   });
 
@@ -81,7 +81,7 @@ export function stateToPayload(
     shape: r.materialKind?.length
       ? r.materialKind.map((id) => nameOf('materialKinds', id)).filter(Boolean).join(', ') || null
       : null,    
-    next_operation_flag: r.nextOperationFlag ? 1 : 0,
+    next_operation_flag: r.nextOperationFlag ? 0 : null,
   }));
 
   return {
