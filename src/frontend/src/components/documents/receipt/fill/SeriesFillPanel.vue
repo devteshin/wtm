@@ -166,4 +166,8 @@ const onSubmit = (): void => {
 .free-tag { margin-right: 6px; }
 .no-free { color: var(--el-color-danger); }
 .collision { color: var(--el-color-danger); margin-top: 4px; }
+
+.series-fill > .el-alert {
+  margin-bottom: 10px;
+}
 </style>

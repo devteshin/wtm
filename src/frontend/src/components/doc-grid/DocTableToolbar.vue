@@ -7,6 +7,8 @@ import { ElMessageBox } from 'element-plus';
 const props = defineProps<{
   /** число выделенных строк: 0 — кнопка удаления неактивна */
   selectedCount: number;
+  /** высота drawer мастера заполнения; контент панели варьируется — решает документ */
+  fillDrawerSize?: string;
 }>();
 
 const emit = defineEmits<{
@@ -96,13 +98,14 @@ async function askCustomCount(): Promise<void> {
     <el-drawer
       v-model="fillVisible"
       direction="btt"
-      size="160px"
+      :size="props.fillDrawerSize ?? '340px'"
       :with-header="true"
       title="Заполнение таблицы"
       append-to-body
     >
       <slot name="fill-panel" :close="() => (fillVisible = false)" />
     </el-drawer>
+    
   </div>
 </template>
 
@@ -120,4 +123,19 @@ async function askCustomCount(): Promise<void> {
   background: var(--el-border-color, #dcdfe6);
   margin: 0 8px;
 }
+
+:deep(.el-drawer__header) {
+  margin-bottom: 8px;
+  padding-bottom: 4px;
+}
+
+:deep(.el-drawer__body) {
+  padding-top: 8px;
+  overflow: auto;
+}
+
+:deep(.el-drawer__body) {
+  overflow: auto;
+}
+
 </style>

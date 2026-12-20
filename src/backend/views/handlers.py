@@ -264,13 +264,15 @@ async def get_receipt_meta(request: Request):
     return await jsonify(rows, request)
 
 async def get_receipt_operation_materials(request: Request):
+    operation_id = request.query.get("operation_id")
     async with request.app["db"].acquire() as conn:
-        rows = await select_receipt_operation_materials(conn)
+        rows = await select_receipt_operation_materials(conn, operation_id)
     return await jsonify(rows, request)
 
 async def get_receipt_material_tare_ranges(request: Request):
+    material_id = request.query.get("material_id")
     async with request.app["db"].acquire() as conn:
-        rows = await select_receipt_material_tare_ranges(conn)
+        rows = await select_receipt_material_tare_ranges(conn, material_id)
     return await jsonify(rows, request)
 
 async def get_receipt_docs(request: Request):

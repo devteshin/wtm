@@ -5,6 +5,7 @@
       <el-splitter-panel class="left-panel" min-size="30">
         <DocTableToolbar
           :selected-count="gridRef?.selectedCount ?? 0"
+          :fill-drawer-size="fillDrawerSize"
           @add-row="addRowAndFocus"
           @add-rows="addRowsAndFocus"
           @remove-selected="removeSelected"
@@ -420,12 +421,17 @@ const onMaterialPicked = async (materialId: number | null): Promise<void> => {
   occupiedRanges.value = null;   // на время загрузки блок скрыт
   try {
     const res = await api.fetchTareNumberRanges({ material_id: materialId });
+    console.log('fetchTareNumberRanges - ', res);
     rangesCache.set(materialId, res.ranges);
     occupiedRanges.value = res.ranges;
   } catch {
     occupiedRanges.value = null;   // нет данных — подсказки просто нет
   }
 };
+
+// --- размер дровера для заполнения в зависимости от того указана операция или нет ---
+const fillDrawerSize = computed(() =>
+  doc.value.operationId == null ? '290px' : '250px');
 
 
 </script>
