@@ -4,7 +4,7 @@ import { ref, computed, watch } from 'vue';
 import { useReceiptMetaStore } from '@/storeReceiptMeta';
 import {
   type SeriesFillPayload, type NumRange,
-  computeFreeRanges, rangesIntersect,
+  computeFreeRanges, rangesIntersect, MAX_TARE_NUM
 } from '@/components/documents/shared/fill-panel';
 
 const props = withDefaults(defineProps<{
@@ -36,7 +36,8 @@ const emit = defineEmits<{
 }>();
 
 const meta = useReceiptMetaStore();
-const MAX_TARE_NUM = 1_000_000;   // верхняя граница нумерации тары
+const formatRange = (r: NumRange): string =>
+  r.to >= MAX_TARE_NUM ? `${r.from}…` : `${r.from}–${r.to}`;
 
 const form = ref({
   startNumber: props.initialStartNumber,
@@ -137,7 +138,7 @@ const onSubmit = (): void => {
       <template v-if="freeRanges && freeRanges.length">
         <span class="free-label">Свободные номера:</span>
         <el-tag v-for="r in shownFree" :key="r.from" size="small" type="success" class="free-tag">
-          {{ r.from }}–{{ r.to }}
+           {{ formatRange(r) }}
         </el-tag>
         <el-tag v-if="freeRanges.length > shownFree.length" size="small" type="info">
           ещё {{ freeRanges.length - shownFree.length }}

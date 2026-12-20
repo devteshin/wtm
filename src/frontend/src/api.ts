@@ -1195,14 +1195,22 @@ class ClientAPI {
     }
 
     async fetchOperationMaterials(params: { operation_id: number }): Promise<frontend.IOperationMaterials> {
+        if (!params.operation_id) {
+            throw new Error('fetchOperationMaterials: требуется operation_id');
+        }
+        const qs = this.buildQuery(params);
         return this.requestSafe(() =>
-            this.request<frontend.IOperationMaterials>(`${BASE_URL}/receipt/operation/materails`));
+            this.request<frontend.IOperationMaterials>(`${BASE_URL}/receipt/operation/materails${qs ? `?${qs}` : ''}`));
 
     };
 
     async fetchTareNumberRanges(params: { material_id: number }): Promise<frontend.ITareNumberRanges> {
+        if (!params.material_id) {
+            throw new Error('fetchTareNumberRanges: требуется material_id');
+        }
+        const qs = this.buildQuery(params);
         return this.requestSafe(() =>
-            this.request<frontend.ITareNumberRanges>(`${BASE_URL}/receipt/material/tare_ranges`));
+            this.request<frontend.ITareNumberRanges>(`${BASE_URL}/receipt/material/tare_ranges${qs ? `?${qs}` : ''}`));
     };
 
     

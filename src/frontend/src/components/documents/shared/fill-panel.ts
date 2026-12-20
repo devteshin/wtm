@@ -11,7 +11,7 @@ export interface SeriesFillPayload {
 }
 
 /** свободные диапазоны из занятых в границах [lo, hi] */
-export function computeFreeRanges(occupied: NumRange[], lo = 1, hi = 1_000_000): NumRange[] {
+export function computeFreeRanges(occupied: NumRange[], lo = 1, hi = MAX_TARE_NUM): NumRange[] {
   const sorted = [...occupied].sort((a, b) => a.from - b.from);
   const free: NumRange[] = [];
   let cur = lo;
@@ -30,3 +30,5 @@ export function computeFreeRanges(occupied: NumRange[], lo = 1, hi = 1_000_000):
 export function rangesIntersect(occupied: NumRange[], from: number, to: number): NumRange[] {
   return occupied.filter((r) => from <= r.to && to >= r.from);
 }
+
+export const MAX_TARE_NUM = 1_000_000;

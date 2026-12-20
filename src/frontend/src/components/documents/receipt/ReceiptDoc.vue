@@ -421,7 +421,6 @@ const onMaterialPicked = async (materialId: number | null): Promise<void> => {
   occupiedRanges.value = null;   // на время загрузки блок скрыт
   try {
     const res = await api.fetchTareNumberRanges({ material_id: materialId });
-    console.log('fetchTareNumberRanges - ', res);
     rangesCache.set(materialId, res.ranges);
     occupiedRanges.value = res.ranges;
   } catch {
