@@ -687,6 +687,21 @@ declare namespace frontend {
         doc_id: number;
     }
 
+    /** диапазон номеров включительно; контракт: отсортированы по from, не пересекаются */
+    export interface INumRange { from: number; to: number }
+
+    export interface IOperationMaterials {
+    operation_id: number;
+    material_ids: number[];        
+    }
+
+    export interface ITareNumberRanges {
+    material_id: number;
+    ranges: INumRange[]; // ЗАНЯТЫЕ (оприходованные) номера тары материала
+    }
+
+
+
     export interface IReceiptContratMeta {
         contract_nomenclature_list: IMetaOption[]; // список материалов
         indicator_list: IIndicator[]; 

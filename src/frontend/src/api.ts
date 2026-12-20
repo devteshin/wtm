@@ -1194,7 +1194,18 @@ class ClientAPI {
             this.request<frontend.IContractShipmentMeta>(`${BASE_URL}/receipt/contract/shipment/meta`));
     }
 
+    async fetchOperationMaterials(params: { operation_id: number }): Promise<frontend.IOperationMaterials> {
+        return this.requestSafe(() =>
+            this.request<frontend.IOperationMaterials>(`${BASE_URL}/receipt/operation/materails`));
 
+    };
+
+    async fetchTareNumberRanges(params: { material_id: number }): Promise<frontend.ITareNumberRanges> {
+        return this.requestSafe(() =>
+            this.request<frontend.ITareNumberRanges>(`${BASE_URL}/receipt/material/tare_ranges`));
+    };
+
+    
 }
 
 export default ClientAPI;

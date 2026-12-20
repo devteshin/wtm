@@ -13,7 +13,8 @@ from .handlers import (
     post_measurement_data, put_measurement_data, put_measurement_data_value, delete_measurement_data_handler, delete_measurement_data_value_handler,
     get_scada_test, get_receipt_meta, get_receipt_docs, save_receipt_doc_handler, 
     get_receipt_contract_meta, get_receipt_contract_doc, save_receipt_contract_doc_handler, get_receipt_contract_briefs, get_receipt_contract_schedule, create_receipt_contract_nomenclature_handler, delete_receipt_contract_doc_handler,
-    save_receipt_contract_shipment_doc_handler, delete_receipt_contract_shipment_doc_handler, get_receipt_contract_shipment_doc, get_receipt_contract_shipment_meta)
+    save_receipt_contract_shipment_doc_handler, delete_receipt_contract_shipment_doc_handler, get_receipt_contract_shipment_doc, get_receipt_contract_shipment_meta,
+    get_receipt_operation_materials, get_receipt_material_tare_ranges)
 
 
 def index_spa(path: str, filename: str):
@@ -85,6 +86,8 @@ def setup_handlers(app: Application):
         ("POST", "/api/check_item", check_material_item_handler, "check_material_item_handler"),
         ("GET", "/api/scada_test", get_scada_test, "scada_test"),
         ("GET", "/api/receipt/meta", get_receipt_meta, "get_receipt_meta"),
+        ("GET", "/api/receipt/operation/materails", get_receipt_operation_materials, "get_receipt_operation_materials"),
+        ("GET", "/api/receipt/material/tare_ranges", get_receipt_material_tare_ranges, "get_receipt_material_tare_ranges"),
         ("GET", "/api/receipt/docs", get_receipt_docs, "get_receipt_docs"),
         ("POST", "/api/receipt/save", save_receipt_doc_handler, "save_receipt_doc_handler"),
         ("GET", "/api/receipt/contract/meta", get_receipt_contract_meta, "get_receipt_contract_meta"),

@@ -11,8 +11,18 @@
           @fill-down="fillDown"
         >
           <template #fill-panel="{ close }">
-            <SeriesFillPanel @fill="onFillSeries($event); close()" />
+            <SeriesFillPanel
+              :material-options="fillMaterialOptions"
+              :material-options-loading="materialsLoading"
+              :materials-limited="opMaterials != null && !useAllMaterials"
+              :operation-id="doc.operationId"
+              :occupied-ranges="occupiedRanges"
+              @fill="onFillSeries($event); close()"
+              @use-all-materials="useAllMaterials = true"
+              @material-picked="onMaterialPicked"
+            />
           </template>
+
         </DocTableToolbar>
 
           <DocGrid ref="gridRef" v-model:rows="rows" :columns="cols"
@@ -79,7 +89,9 @@ import {
   ReceiptDocType, DOC_TYPE_SUPPLIER, DOC_TYPE_PRODUCTION
 } from './receipt.config';
 import type { DocGridApi } from '@/components/doc-grid/types';
-import type { SeriesFillPayload } from '../shared/fill-panel.js';
+import {
+  type SeriesFillPayload, type NumRange,
+} from '@/components/documents/shared/fill-panel';
 import { provide } from 'vue';
 import { DOC_OPTIONS } from '@/components/doc/options';
 import { useReceiptMetaStore, type MetaKey } from '@/storeReceiptMeta.js';
@@ -122,14 +134,17 @@ const gridRef = ref<DocGridApi<ReceiptRow> | null>(null);
 // ---------- итоги: предметная часть, DocGrid только рисует ----------
 const totalsRow = ref({ materialKind: 'Количество: 0', gross: 0, net: 0 });
 
-const onFillSeries = ({ startNumber, count }: SeriesFillPayload): void => {
+const onFillSeries = (p: SeriesFillPayload): void => {
   const firstIdx = rows.value.length;
-  const newRows = Array.from({ length: count }, (_, i) => ({
+  const newRows = Array.from({ length: p.count }, (_, i) => ({
     ...emptyRow(),
-    tareNum: startNumber + i,
+    tareNum: p.startNumber + i,
+    material: p.material,
+    materialKind: p.materialKind ? [...p.materialKind] : null,
+    materialGroup: p.materialGroup,
+    tareKind: p.tareKind,
   }));
   gridRef.value?.appendRows(newRows);
-  // курсор сразу в вес первой строки серии — как было при «Добавить серию»
   void nextTick(() => gridRef.value?.focusCell(firstIdx, 'gross', true));
 };
 
@@ -337,6 +352,8 @@ const onSave = async (): Promise<void> => {
   try {
     const res = await api.saveReceiptDoc(stateToPayload(doc.value, rows.value, nameOf));
     doc.value = { ...doc.value, id: res.doc_id };
+    rangesCache.clear();
+    occupiedRanges.value = null;
     ElMessage.success('Документ сохранён');  
   } catch (e) {
     ElMessage.error(e instanceof Error ? e.message : 'Ошибка сохранения документа');
@@ -362,6 +379,55 @@ const onDeleteDoc = (): void => {
   // позже: подтверждение + мягкое удаление документа
   ElMessage.info('Удаление документа — заглушка');
 };
+
+// --- материалы операции для мастера ---
+const useAllMaterials = ref(false);
+const opMaterials = ref<{ id: number; name: string }[] | null>(null);
+const materialsLoading = ref(false);
+
+watch(() => doc.value.operationId, async (opId) => {
+  useAllMaterials.value = false;
+  opMaterials.value = null;
+  if (opId == null) return;
+  materialsLoading.value = true;
+  try {
+    const res = await api.fetchOperationMaterials({ operation_id: opId });
+    const opts = meta.options('materials');
+    opMaterials.value = res.material_ids
+      .map((id) => opts.find((o) => o.id === id))
+      .filter((o): o is { id: number; name: string } => o != null);
+  } catch (e) {
+    ElMessage.error(e instanceof Error ? e.message : 'Не удалось загрузить материалы операции');
+    opMaterials.value = null;   // упало — показываем весь справочник
+  } finally {
+    materialsLoading.value = false;
+  }
+});
+
+const fillMaterialOptions = computed(() =>
+  useAllMaterials.value || opMaterials.value == null
+    ? meta.options('materials')
+    : opMaterials.value);
+
+// --- занятые номера тары ---
+const occupiedRanges = ref<NumRange[] | null>(null);
+const rangesCache = new Map<number, NumRange[]>();   // кэш на сессию
+
+const onMaterialPicked = async (materialId: number | null): Promise<void> => {
+  if (materialId == null) { occupiedRanges.value = null; return; }
+  const cached = rangesCache.get(materialId);
+  if (cached) { occupiedRanges.value = cached; return; }
+  occupiedRanges.value = null;   // на время загрузки блок скрыт
+  try {
+    const res = await api.fetchTareNumberRanges({ material_id: materialId });
+    rangesCache.set(materialId, res.ranges);
+    occupiedRanges.value = res.ranges;
+  } catch {
+    occupiedRanges.value = null;   // нет данных — подсказки просто нет
+  }
+};
+
+
 </script>
 
 <style scoped>

@@ -454,6 +454,44 @@ async def select_receipt_meta(conn: Connection):
         "shape_options": shape_options
     }
 
+async def select_receipt_operation_materials(conn: Connection, operation_id: int):
+    q = """
+    SELECT product_id FROM operations WHERE id = %(operation_id)s
+    UNION
+    SELECT op.product_id FROM operation_products op
+    WHERE op.operation_id = %(operation_id)s
+    """
+    async with conn.cursor() as cur:
+        await cur.execute(q, {"operation_id": operation_id})
+        rows = await cur.fetchall()
+
+    return {
+        "operation_id": operation_id,
+        "material_ids": [r["product_id"] for r in rows],
+    }
+
+
+async def select_receipt_material_tare_ranges(conn: Connection, material_id: int):
+    q = """
+    SELECT tare_id
+    FROM material_data
+    WHERE tare_id IS NOT NULL AND material = %(material_id)s
+    ORDER BY CAST(tare_id AS UNSIGNED)
+    """
+    async with conn.cursor() as cur:
+        await cur.execute(q, {"material_id": material_id})
+        rows = await cur.fetchall()
+
+    ranges: list[dict] = []
+    for r in rows:
+        n = int(r["tare_id"])
+        if ranges and n == ranges[-1]["to"] + 1:
+            ranges[-1]["to"] = n          # продолжаем текущий диапазон
+        elif not (ranges and n <= ranges[-1]["to"]):
+            ranges.append({"from": n, "to": n})
+    return {"material_id": material_id, "ranges": ranges}
+
+
 async def select_receipt_docs(conn: Connection, doc_id: int | None, doc_number: str | None):
     if doc_id is None and not doc_number:
         raise ValueError("doc_id or doc_number required")
