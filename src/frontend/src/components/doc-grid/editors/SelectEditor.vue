@@ -28,12 +28,15 @@ const v2Options = computed<V2Option[]>(() => {
   const all: V2Option[] = (props.params.options ?? [])
     .map((o) => ({ label: o.name, value: o.id }));
   const q = query.value.trim().toLowerCase();
-  // фильтрация вручную: заданный filter-method отключает встроенную у EP
   const filtered = q ? all.filter((o) => o.label.toLowerCase().includes(q)) : all;
-  // «Создать» — только на непустой запрос без точного совпадения после нормализации
-  if (q && !all.some((o) => o.label.trim().replace(/\s+/g, ' ').toLowerCase() === q)) {
+  // «Создать» — только когда родитель умеет обрабатывать создание
+  if (
+    props.params.onCreate != null && q &&
+    !all.some((o) => o.label.trim().replace(/\s+/g, ' ').toLowerCase() === q)
+  ) {
     filtered.push({ label: `Создать «${query.value.trim()}»`, value: CREATE_TOKEN });
   }
+
   return filtered;
 });
 

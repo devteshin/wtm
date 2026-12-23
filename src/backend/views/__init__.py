@@ -5,7 +5,7 @@ from aiohttp.web import Application, FileResponse, Request
 from .handlers import (
     change_password_handler, get_stocks, get_task,
     get_tasks, get_dnm_doc_number, get_operations, get_operation_data, get_operations_meta, get_operation, get_arrival, login_handler, rest_gross_weight,
-    tasks_progress, update_job_status_handler, get_max_tare_id, check_operation_name_handler, update_operation_handler, delete_operation_handler,
+    tasks_progress, update_job_status_handler, get_max_tare_id, check_operation_name_handler, create_operation_handler, update_operation_handler, delete_operation_handler,
     update_jobs_status_handler, create_material_handler, create_arrival_handler, update_arrival_handler, delete_arrival_handler, 
     check_material_item_handler, get_materials_meta, get_materials_data, get_selection_data, update_task_handler, search_materials_handler, search_operations_handler,
     get_production_report_data, get_production_graph_data, get_metrics_inventory_aging, get_journal_zone_docs, get_measurements_meta, get_measurements_data,
@@ -47,6 +47,7 @@ def setup_handlers(app: Application):
         ("POST", "/api/arrival/delete", delete_arrival_handler, "delete_arrival_handler"),
         ("POST", "/api/arrival/create", create_arrival_handler, "create_arrival_handler"),
         ("POST", "/api/material/create", create_material_handler, "create_material_handler"),
+        ("POST", "/api/operation/create", create_operation_handler, "create_operation_handler"),
         ("POST", "/api/operation/update", update_operation_handler, "update_operation_handler"),
         ("POST", "/api/operation/update_task", update_task_handler, "update_task_handler"),
         ("POST", "/api/operation/delete", delete_operation_handler, "delete_operation_handler"),

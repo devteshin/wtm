@@ -18,6 +18,8 @@
               :materials-limited="opMaterials != null && !useAllMaterials"
               :operation-id="doc.operationId"
               :occupied-ranges="occupiedRanges"
+              :show-operation-hint="doc.docType === DOC_TYPE_PRODUCTION"
+              :create-material="(name) => runCreate('material', name, () => {})"
               @fill="onFillSeries($event); close()"
               @use-all-materials="useAllMaterials = true"
               @material-picked="onMaterialPicked"
@@ -28,6 +30,7 @@
 
           <DocGrid ref="gridRef" v-model:rows="rows" :columns="cols"
                   :totals-row="totalsRow" :create-row="emptyRow"
+                   :on-create-option="createOption"
                   @cell-changed="onCellChanged" />
 
       </el-splitter-panel>
@@ -73,6 +76,18 @@
         </el-table-column>
       </el-table>
     </el-dialog>
+
+    <!-- создание материала из редактора ячейки -->
+    <el-dialog :model-value="createDialogOpen" :title="createKinds[createKind].title" width="420px"
+              @update:model-value="(v: boolean) => { if (!v) finishCreate(null); }">
+      <el-input v-model="createName" placeholder="Наименование" @keyup.enter="onConfirmCreate" />
+      <template #footer>
+        <el-button @click="finishCreate(null)">Отмена</el-button>
+        <el-button type="primary" :loading="creating" @click="onConfirmCreate">Создать</el-button>
+      </template>
+    </el-dialog>
+
+
   </div>
 </template>
 
@@ -89,7 +104,7 @@ import {
   type ReceiptRow, type ReceiptDocData, nameOf,
   ReceiptDocType, DOC_TYPE_SUPPLIER, DOC_TYPE_PRODUCTION
 } from './receipt.config';
-import type { DocGridApi } from '@/components/doc-grid/types';
+import type { DocGridApi, CreateOptionContext, CreateOptionFn } from '@/components/doc-grid/types';
 import {
   type SeriesFillPayload, type NumRange,
 } from '@/components/documents/shared/fill-panel';
@@ -98,6 +113,7 @@ import { DOC_OPTIONS } from '@/components/doc/options';
 import { useReceiptMetaStore, type MetaKey } from '@/storeReceiptMeta.js';
 import { docToState, stateToPayload } from './receipt.mapping';
 import useApplicationStore from '@/store';
+import { ApiRequestError } from "@/api";
 
 const meta = useReceiptMetaStore();
 const appStore = useApplicationStore();
@@ -121,6 +137,7 @@ const doc = ref<ReceiptDocData>({
 const fields = computed(() => headerFields(doc.value, {
   lockType: props.lockType,
   lockRequisites: props.presetWarehouseId != null || props.presetOperationId != null,
+  onCreateOperation: (name) => runCreate('operation', name, () => {}),
 }));
 const cols = computed(() => columns(doc.value.docType));
 
@@ -241,6 +258,108 @@ watch(() => doc.value.supplierWhId, (v) => {
 watch(useNextOpFlag, (v) => {
   gridRef.value?.getApi()?.setColumnsVisible(['nextOperationFlag'], v);
 });
+
+// --- создание материала из редактора ячейки ---
+
+type CreateKind = 'material' | 'operation';
+
+const createKinds: Record<CreateKind, {
+  title: string;
+  options: () => { id: number; name: string }[];
+  add: (id: number, name: string) => void;
+  create: (name: string) => Promise<number>;
+}> = {
+  material: {
+    title: 'Новый материал',
+    options: () => meta.options('materials'),
+    add: (id, name) => meta.addMaterial({ id, name }),
+    create: (name) => api.createMaterial({ name }),
+  },
+  operation: {
+    title: 'Новая операция',
+    options: () => meta.options('operations'),
+    add: (id, name) => meta.addOperation({ id, name }),
+    create: (name) => api.createOperation({ name }),   
+  },
+};
+
+const createDialogOpen = ref(false);
+const creating = ref(false);
+const createKind = ref<CreateKind>('material');
+const createName = ref('');
+let createApply: ((id: number) => void) | null = null;
+let createResolve: ((id: number | null) => void) | null = null;
+
+const normalizeName = (s: string): string => s.trim().replace(/\s+/g, ' ').toLowerCase();
+
+/** дубликат → подстановка; иначе диалог → API → справочник → поле. Резолвится id или null */
+function runCreate(kind: CreateKind, name: string,
+                   apply: (id: number) => void): Promise<number | null> {
+  const clean = name.trim();
+  if (!clean) return Promise.resolve(null);
+  const cfg = createKinds[kind];
+  const dup = cfg.options().find((o) => normalizeName(o.name) === normalizeName(clean));
+  if (dup) {
+    ElMessage.info(`«${dup.name}» уже есть в справочнике — подставлено`);
+    apply(dup.id);
+    return Promise.resolve(dup.id);
+  }
+  createKind.value = kind;
+  createName.value = clean;
+  createApply = apply;
+  return new Promise((resolve) => {
+    createResolve = resolve;
+    createDialogOpen.value = true;
+  });
+}
+
+async function onConfirmCreate(): Promise<void> {
+  const name = createName.value.trim();
+  if (!name) { ElMessage.warning('Укажите наименование'); return; }
+  const cfg = createKinds[createKind.value];
+
+  const dup = cfg.options().find((o) => normalizeName(o.name) === normalizeName(name));
+  if (dup) {
+    ElMessage.info(`«${dup.name}» уже есть в справочнике — подставлено`);
+    createApply?.(dup.id);
+    finishCreate(dup.id);
+    return;
+  }
+
+  creating.value = true;
+  try {
+    const id = await cfg.create(name);
+    cfg.add(id, name);
+    createApply?.(id);
+    finishCreate(id);
+  } catch (e) {
+      console.error('Ошибка создания:', e);
+      if (e instanceof ApiRequestError && e.status === 409) {
+          ElMessage.warning(e.message);   // имя занято «пробой» — остаёмся в диалоге
+          return;
+      }
+      ElMessage.error(e instanceof Error ? e.message : 'Не удалось создать запись');
+  } finally {
+    creating.value = false;
+  }
+}
+
+/** закрытие диалога в любом сценарии — отдаём результат ожидавшей стороне */
+function finishCreate(id: number | null): void {
+  const resolve = createResolve;
+  createResolve = null;
+  createApply = null;
+  createDialogOpen.value = false;
+  resolve?.(id);
+}
+
+const createOption: CreateOptionFn = (name, ctx) => {
+  void runCreate('material', name, (id) => {
+    const node = gridRef.value?.getApi()?.getRowNode(ctx.rowId);
+    if (node) gridRef.value?.setCellValue(ctx.rowId, ctx.colId, id);
+  });
+};
+
 
 
 const addRowAndFocus = (): void => {
@@ -390,16 +509,27 @@ watch(() => doc.value.operationId, async (opId) => {
   useAllMaterials.value = false;
   opMaterials.value = null;
   if (opId == null) return;
+  if (!meta.ready) await meta.load();   // страховка от раннего применения документа
   materialsLoading.value = true;
   try {
     const res = await api.fetchOperationMaterials({ operation_id: opId });
     const opts = meta.options('materials');
-    opMaterials.value = res.material_ids
-      .map((id) => opts.find((o) => o.id === id))
-      .filter((o): o is { id: number; name: string } => o != null);
+    const byId = new Map(opts.map((o) => [Number(o.id), o]));
+    const matched: { id: number; name: string }[] = [];
+    const missing: number[] = [];
+    for (const id of res.material_ids) {
+      const o = byId.get(Number(id));
+      if (o) matched.push(o); else missing.push(id);
+    }
+    if (missing.length) {
+      console.warn('Материалы операции отсутствуют в справочнике:', missing);
+      opMaterials.value = matched.length ? matched : null;
+    } else {
+      opMaterials.value = matched;
+    }
   } catch (e) {
     ElMessage.error(e instanceof Error ? e.message : 'Не удалось загрузить материалы операции');
-    opMaterials.value = null;   // упало — показываем весь справочник
+    opMaterials.value = null;
   } finally {
     materialsLoading.value = false;
   }
@@ -430,7 +560,10 @@ const onMaterialPicked = async (materialId: number | null): Promise<void> => {
 
 // --- размер дровера для заполнения в зависимости от того указана операция или нет ---
 const fillDrawerSize = computed(() =>
-  doc.value.operationId == null ? '290px' : '250px');
+  doc.value.docType === DOC_TYPE_PRODUCTION && doc.value.operationId == null
+    ? '270px'
+    : '225px'
+);
 
 
 </script>

@@ -862,5 +862,12 @@ declare namespace frontend {
     export interface IReceiptShipmentSaveResult { ok: boolean; doc_id: number; }
     export interface IReceiptShipmentDeleteResult { ok: boolean; }
 
+    export interface INamePayload {
+    name: string;
+    }
+
+    export interface ICreatedId {
+        id: number;
+    }
 
 }

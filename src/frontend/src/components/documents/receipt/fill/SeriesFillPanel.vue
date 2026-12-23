@@ -6,6 +6,7 @@ import {
   type SeriesFillPayload, type NumRange,
   computeFreeRanges, rangesIntersect, MAX_TARE_NUM
 } from '@/components/documents/shared/fill-panel';
+import CreatableSelect from '@/components/shared/CreatableSelect.vue';
 
 const props = withDefaults(defineProps<{
   initialStartNumber?: number;
@@ -19,6 +20,11 @@ const props = withDefaults(defineProps<{
   operationId?: number | null;
   /** занятые диапазоны № тары выбранного материала */
   occupiedRanges?: NumRange[] | null;
+  /** показывать подсказку про операцию; решает родитель по типу документа */
+  showOperationHint?: boolean;
+  /** создание материала на месте; нет — опции «Создать» не будет */
+  createMaterial?: (name: string) => Promise<number | null>;
+
 }>(), {
   initialStartNumber: 1,
   initialCount: 1,
@@ -27,6 +33,7 @@ const props = withDefaults(defineProps<{
   materialsLimited: false,
   operationId: null,
   occupiedRanges: null,
+  showOperationHint: false,
 });
 
 const emit = defineEmits<{
@@ -36,8 +43,12 @@ const emit = defineEmits<{
 }>();
 
 const meta = useReceiptMetaStore();
-const formatRange = (r: NumRange): string =>
-  r.to >= MAX_TARE_NUM ? `${r.from}…` : `${r.from}–${r.to}`;
+
+const formatRange = (r: NumRange): string => {
+  if (r.to >= MAX_TARE_NUM) return `${r.from}…`;   // хвост без верхней границы
+  if (r.from === r.to) return `${r.from}`;         // вырожденный: одно число
+  return `${r.from}–${r.to}`;
+};
 
 const form = ref({
   startNumber: props.initialStartNumber,
@@ -88,50 +99,56 @@ const onSubmit = (): void => {
 
 <template>
   <div class="series-fill">
-    <el-alert v-if="operationId == null" :closable="false" type="info" show-icon
+    <el-alert  v-if="showOperationHint && operationId == null" :closable="false" type="info" show-icon
       title="Выберите операцию в шапке документа — список материалов в мастере станет короче и точнее" />
 
-    <el-form :inline="true" @submit.prevent="onSubmit">
-      <el-form-item label="Материал">
-        <el-select v-model="form.material" filterable clearable
-                   :loading="materialOptionsLoading" placeholder="не задан"
-                   style="width: 240px" @change="onMaterialChange">
-          <el-option v-for="o in materialOptions" :key="o.id" :label="o.name" :value="o.id" />
-        </el-select>
-        <el-link v-if="materialsLimited" type="primary" :underline="false" class="all-materials"
-                 @click="emit('use-all-materials')">показать все материалы</el-link>
-      </el-form-item>
+    <el-form class="series-form" @submit.prevent="onSubmit">
+      <div class="fill-row">
 
-      <el-form-item label="Вид материала">
-        <el-select v-model="form.materialKind" multiple collapse-tags collapse-tags-tooltip
-                   clearable placeholder="не задан" style="width: 180px">
-          <el-option v-for="o in meta.options('materialKinds')" :key="o.id" :label="o.name" :value="o.id" />
-        </el-select>
-      </el-form-item>
+        <el-form-item label="Материал">
+          <CreatableSelect v-model="form.material" :options="materialOptions"
+                          :loading="materialOptionsLoading" style="width: 240px"
+                          :on-create="createMaterial"
+                          @change="onMaterialChange" />
+          <el-link v-if="materialsLimited" type="primary" :underline="false" class="all-materials"
+                  @click="emit('use-all-materials')">показать все материалы</el-link>
+        </el-form-item>
 
-      <el-form-item label="Группа материала">
-        <el-select v-model="form.materialGroup" filterable clearable placeholder="не задан" style="width: 160px">
-          <el-option v-for="o in meta.options('materialGroups')" :key="o.id" :label="o.name" :value="o.id" />
-        </el-select>
-      </el-form-item>
+        <el-form-item label="Вид материала">
+          <el-select v-model="form.materialKind" multiple collapse-tags collapse-tags-tooltip
+                    clearable placeholder="не задан" style="width: 180px">
+            <el-option v-for="o in meta.options('materialKinds')" :key="o.id" :label="o.name" :value="o.id" />
+          </el-select>
+        </el-form-item>
 
-      <el-form-item label="Вид тары">
-        <el-select v-model="form.tareKind" filterable clearable placeholder="не задан" style="width: 160px">
-          <el-option v-for="o in meta.options('tareKinds')" :key="o.id" :label="o.name" :value="o.id" />
-        </el-select>
-      </el-form-item>
+        <el-form-item label="Группа материала">
+          <el-select v-model="form.materialGroup" filterable clearable placeholder="не задан" style="width: 160px">
+            <el-option v-for="o in meta.options('materialGroups')" :key="o.id" :label="o.name" :value="o.id" />
+          </el-select>
+        </el-form-item>
 
-      <el-form-item label="Начальный номер">
-        <el-input-number v-model="form.startNumber" :min="1" :step="1" :controls="false" />
-      </el-form-item>
+        <el-form-item label="Вид тары">
+          <el-select v-model="form.tareKind" filterable clearable placeholder="не задан" style="width: 160px">
+            <el-option v-for="o in meta.options('tareKinds')" :key="o.id" :label="o.name" :value="o.id" />
+          </el-select>
+        </el-form-item>
+      </div>
 
-      <el-form-item label="Кол-во элементов">
-        <el-input-number v-model="form.count" :min="1" :step="1" :controls="false" />
-      </el-form-item>
+      <div class="fill-row fill-row--numbers">
+        <el-form-item label="Начальный номер">
+          <el-input-number v-model="form.startNumber" :min="1" :step="1" :controls="false" />
+        </el-form-item>
 
-      <el-form-item>
-        <el-button type="primary" native-type="submit">Добавить серию</el-button>
-      </el-form-item>
+        <el-form-item label="Кол-во элементов">
+          <el-input-number v-model="form.count" :min="1" :step="1" :controls="false" />
+        </el-form-item>
+
+        <el-form-item>
+          <el-button type="primary" native-type="submit" :disabled="collided.length > 0">
+            Добавить серию
+          </el-button>
+        </el-form-item>
+      </div>
     </el-form>
 
     <div v-if="form.material != null" class="free-block">
@@ -164,11 +181,23 @@ const onSubmit = (): void => {
 .all-materials { margin-left: 8px; }
 .free-block { margin: 4px 0 8px; font-size: 13px; }
 .free-label { color: var(--el-text-color-secondary); margin-right: 6px; }
-.free-tag { margin-right: 6px; }
+.free-tag { margin-right: 6px; font-size: 13px;}
 .no-free { color: var(--el-color-danger); }
 .collision { color: var(--el-color-danger); margin-top: 4px; }
 
 .series-fill > .el-alert {
   margin-bottom: 10px;
 }
+
+.fill-row {
+  display: flex;
+  gap: 16px;
+  align-items: flex-end;
+  flex-wrap: wrap;
+}
+.fill-row + .fill-row {
+  margin-top: 4px;
+}
+
+
 </style>

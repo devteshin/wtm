@@ -70,5 +70,15 @@ export const useReceiptMetaStore = defineStore('receipt_meta', () => {
     return Object.keys(lists.value) as MetaKey[];
   }
 
-  return { lists, loading, loaded, ready, error, load, options, keys };
+  /** добавить материал в справочник без перезагрузки всей меты */
+  function addMaterial(opt: frontend.IMetaOption): void {
+    lists.value.materials.push(opt);
+  }
+
+  function addOperation(opt: frontend.IMetaOption): void {
+    lists.value.operations.push(opt);
+  }
+
+
+  return { lists, loading, loaded, ready, error, load, options, keys, addMaterial, addOperation };
 });

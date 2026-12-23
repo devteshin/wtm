@@ -1,4 +1,6 @@
 import datetime
+from aiohttp import web
+from aiohttp.web import json_response
 
 from aiohttp.web import HTTPBadRequest, HTTPForbidden, HTTPCreated, HTTPNotFound, HTTPConflict, HTTPException, Request, Response
 from aiomysql import IntegrityError
@@ -6,7 +8,7 @@ from multidict import MultiDict
 
 from db import (check_user, select_task, select_tasks, change_password, select_materials_meta, select_materials_data, select_selection_data,
                 select_stocks, select_operations, select_operation_data, select_operations_meta, select_dnm_doc_number, select_operation, select_arrival, select_max_tare_id,
-                update_job_status, select_tasks_progress, update_rest_gross_weight, update_arrival, delete_arrival, create_arrival, get_material_id,
+                update_job_status, select_tasks_progress, update_rest_gross_weight, update_arrival, delete_arrival, create_arrival, get_material_id, get_operation_id,
                 check_material_item, check_operation_name, update_operation, delete_operation, update_operation_task, search_materials, search_operations,
                 select_production_report_data, select_production_graph_data, select_metrics_inventory_aging, select_journal_zone_docs,
                 select_measurements_meta, select_measurements_data, select_measurements_last, select_measurements_chart,
@@ -20,7 +22,7 @@ from db import (check_user, select_task, select_tasks, change_password, select_m
                 )
 
 from utils import jsonify
-from db import DocumentExistsError, ItemsExistsError, ItemsConsumptionError, MaterialError
+from db import DocumentExistsError, ItemsExistsError, ItemsConsumptionError, MaterialError, NameConflict
 import json
 import asyncio
 import sqlite3
@@ -30,6 +32,36 @@ class ValidationError(Exception):
 
 class MeasurementNotFound(Exception):
     """404 — измерение не существует"""
+
+class ApiError(Exception):
+    def __init__(self, status: int, detail: str) -> None:
+        self.status = status
+        self.detail = detail
+        super().__init__(detail)
+
+
+@web.middleware
+async def api_error_middleware(request: Request, handler):
+    try:
+        return await handler(request)
+    except ApiError as exc:
+        return json_response({"detail": exc.detail}, status=exc.status)
+    except web.HTTPException:
+        raise
+    except Exception:
+        request.app["logger"].exception("Необработанная ошибка на %s", request.path)
+        return json_response({"detail": "Внутренняя ошибка"}, status=500)
+
+
+async def json_body(request: Request) -> dict:
+    try:
+        payload = await request.json()
+    except Exception:
+        raise ApiError(400, "Ожидается JSON-тело") from None
+    if not isinstance(payload, dict):
+        raise ApiError(400, "Ожидается JSON-объект")
+    return payload
+
 
 async def login_handler(request: Request):
     """ хэндлен авторизация """
@@ -792,19 +824,41 @@ async def update_jobs_status_handler(request: Request):
     return HTTPCreated()
 
 async def create_material_handler(request: Request):
-    payload: dict = await request.json()
-    material_name = payload.get("name", None)
+    payload = await json_body(request)
 
-    if material_name is None:
-        raise HTTPBadRequest()
+    name = (payload.get("name") or "").strip()
+    if not name:
+        raise ApiError(400, "Поле name обязательно")
+
     async with request.app["db"].acquire() as conn:
         try:
-            new_material_id = await get_material_id(conn, material_name)
-            if new_material_id is None:
-                return Response(status=409, text=json.dumps({"new_material_id": 0}), content_type='application/json')            
-        except Exception as exc:
-            raise HTTPBadRequest(body=str(exc))  # pylint: disable=raise-missing-from
-    return Response(status=201, text=json.dumps({"new_material_id": new_material_id}), content_type='application/json')
+            new_material_id = await get_material_id(conn, name)
+        except NameConflict as exc:
+            raise ApiError(409, str(exc)) from exc
+        except Exception:
+            request.app["logger"].exception("create_material: ошибка БД")
+            raise ApiError(500, "Создание материала: внутренняя ошибка") from None
+
+    return json_response({"id": new_material_id}, status=201)
+
+
+async def create_operation_handler(request: Request):
+    payload = await json_body(request)
+
+    name = (payload.get("name") or "").strip()
+    if not name:
+        raise ApiError(400, "Поле name обязательно")
+
+    async with request.app["db"].acquire() as conn:
+        try:
+            new_operation_id = await get_operation_id(conn, name)
+        except NameConflict as exc:
+            raise ApiError(409, str(exc)) from exc
+        except Exception:
+            request.app["logger"].exception("create_operation: ошибка БД")
+            raise ApiError(500, "Создание операции: внутренняя ошибка") from None
+
+    return json_response({"id": new_operation_id}, status=201)
 
 
 async def create_arrival_handler(request: Request):

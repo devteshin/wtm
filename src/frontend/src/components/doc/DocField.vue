@@ -3,6 +3,7 @@
 import { computed } from 'vue';
 import type { HeaderFieldDef } from './types';
 import { useDocOptions } from './options';
+import CreatableSelect from '@/components/shared/CreatableSelect.vue';
 
 defineOptions({ inheritAttrs: false });
 
@@ -44,7 +45,18 @@ const options = computed(() =>
     value-format="YYYY-MM-DD"
     :disabled="field.disabled === true"
   />
-  <el-select
+
+  <CreatableSelect
+    v-else-if="field.onCreate"
+    :model-value="value"
+    :options="options"
+    :on-create="field.onCreate"
+    :placeholder="field.label"
+    :clearable="field.clearable ?? true"
+    @update:model-value="value = $event"
+  />
+  
+  <el-select 
     v-else
     v-model="value"
     v-bind="$attrs"

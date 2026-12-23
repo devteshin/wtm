@@ -19,6 +19,7 @@ export type HeaderFieldDef = {
   options?: { id: number; name: string }[]; // статичные options вместо меты (нужно для docType)
   hidden?: boolean;    // DocHeaderForm: v-if
   disabled?: boolean;  // прокидывается в el-input/el-select/el-date-picker
-
+  /** создание записи на месте; есть — селект получает опцию «Создать …» */
+  onCreate?: (name: string) => Promise<number | null>;
 };
 

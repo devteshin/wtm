@@ -7,6 +7,7 @@ const LOGIN = "login";
 const CHANGE_PASSWORD = "change_password";
 const STOCK = "stock";
 const OPERATION = "operation";
+const OPERATION_CREATE = "operation/create";
 const OPERATION_UPDATE = "operation/update";
 const OPERATION_DELETE = "operation/delete";
 const OPERATION_UPDATE_TASK = "operation/update_task";
@@ -42,6 +43,15 @@ export class UnauthorizedError extends Error {
     constructor() {
         super("Unauthorized");
         this.name = "UnauthorizedError";
+    }
+}
+
+export class ApiRequestError extends Error {
+    status: number;
+
+    constructor(message: string, status: number) {
+        super(message);
+        this.status = status;
     }
 }
 
@@ -102,9 +112,7 @@ class ClientAPI {
             try {
                 detail = (await response.json())?.detail ?? "";
             } catch { /* тело не JSON — обходимся без detail */ }
-            throw Object.assign(new Error(detail || `HTTP ${response.status}`), {
-                status: response.status,
-            });
+            throw new ApiRequestError(detail || `HTTP ${response.status}`, response.status);
         }
         if (response.status === 204) {
             return undefined as T;
@@ -685,34 +693,20 @@ class ClientAPI {
         return true;
     }
 
-    async createMaterial(payload: any) {
-        const url = `${BASE_URL}/${MATERIAL_CREATE}`;
-        const headers = {
-            "Content-Type": "application/json",
-            ...this.requestHeaders()
-        };
+    async createMaterial(payload: frontend.INamePayload): Promise<number> {
+        const body = await this.request<frontend.ICreatedId>(
+            `${BASE_URL}/${MATERIAL_CREATE}`,
+            { method: "POST", body: JSON.stringify(payload) },
+        );
+        return body.id;
+    }
 
-        try {
-            const response = await fetch(url, { method: "POST", headers, body: JSON.stringify(payload) });
-            if (!response.ok) {
-                const responseBody = await response.text(); // Считываем тело ответа как текст
-                let errorMessage = "";
-                try {
-                    const errorData = JSON.parse(responseBody); // Пробуем распарсить текст как JSON
-                    errorMessage = errorData.message || "Неизвестная ошибка"; // Получаем сообщение об ошибке
-                } catch {
-                    errorMessage = responseBody || "Неизвестная ошибка"; // Если не удалось распарсить как JSON, используем текст
-                }
-                throw new Error(errorMessage);
-            }
-            else {
-                const newMaterialID = await response.json();
-                return newMaterialID.new_material_id;
-            };
-        } catch (error) {
-            this.handleError(error);
-            return null;
-        }
+    async createOperation(payload: frontend.INamePayload): Promise<number> {
+        const body = await this.request<frontend.ICreatedId>(
+            `${BASE_URL}/${OPERATION_CREATE}`,
+            { method: "POST", body: JSON.stringify(payload) },
+        );
+        return body.id;
     }
 
     async deleteOperation(operationID: number) {

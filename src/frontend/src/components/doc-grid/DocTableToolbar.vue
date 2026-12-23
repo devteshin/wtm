@@ -138,4 +138,14 @@ async function askCustomCount(): Promise<void> {
   overflow: auto;
 }
 
+:deep(.el-drawer__header) {
+  margin-bottom: 8px;
+  padding-bottom: 4px;
+}
+
+:deep(.el-drawer__body) {
+  padding-top: 8px;
+  overflow: auto;
+}
+
 </style>

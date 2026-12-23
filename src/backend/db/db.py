@@ -16,6 +16,8 @@ class ItemsExistsError(Exception):
 class ItemsConsumptionError(Exception):
     pass
 
+class NameConflict(Exception):
+    """Сущность с таким именем уже существует в недопустимом виде."""
 
 MATERIAL_KIND_MATERIAL = 0
 MATERIAL_KIND_PROBE = 1
@@ -1997,23 +1999,40 @@ async def get_shape_id_dict(conn: Connection):
     return shape_id_dict
 
 
-async def get_material_id(conn: Connection, material: str):
-    q = "select id, kind from material where material = %(material)s"
+async def get_material_id(conn: Connection, material: str) -> int:
     async with conn.cursor() as cur:
-        await cur.execute(q, {"material": material})
-        result = await cur.fetchone()
-        if result is None:
-            q = "insert into material (material, kind) values (%(material)s, %(kind)s)"
-            await cur.execute(q, {"material": material, "kind": MATERIAL_KIND_MATERIAL})
-            await cur.execute("SELECT LAST_INSERT_ID() AS id")
-            result = await cur.fetchone()
-            return result.get("id", 0)
-        else:
-            if result.get("kind", 0) == MATERIAL_KIND_PROBE:
-                return 0
-            else:
-                return result.get("id", 0)
+        await cur.execute(
+            "SELECT id, kind FROM material WHERE material = %(material)s",
+            {"material": material},
+        )
+        row = await cur.fetchone()
+        if row is not None:
+            if row.get("kind") == MATERIAL_KIND_PROBE:
+                raise NameConflict(f"Материал «{material}» уже существует как проба")
+            return row["id"]
+        await cur.execute(
+            "INSERT INTO material (material, kind) VALUES (%(material)s, %(kind)s)",
+            {"material": material, "kind": MATERIAL_KIND_MATERIAL},
+        )
+        await cur.execute("SELECT LAST_INSERT_ID() AS id")
+        return (await cur.fetchone())["id"]
 
+
+async def get_operation_id(conn: Connection, operation_name: str) -> int:
+    async with conn.cursor() as cur:
+        await cur.execute(
+            "SELECT id FROM operations WHERE name = %(name)s",
+            {"name": operation_name},
+        )
+        row = await cur.fetchone()
+        if row is not None:
+            return row["id"]
+        await cur.execute(
+            "INSERT INTO operations (name) VALUES (%(name)s)",
+            {"name": operation_name},
+        )
+        await cur.execute("SELECT LAST_INSERT_ID() AS id")
+        return (await cur.fetchone())["id"]
 
 async def search_materials(conn: Connection, material_substring: str, limit: int):
     if not material_substring:

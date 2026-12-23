@@ -84,7 +84,12 @@ const assertKeys = (fields: HeaderFieldDef[]): HeaderFieldDef[] => {
 
 export function headerFields(
   doc: ReceiptDocData,
-  opts: { lockType?: boolean; lockRequisites?: boolean } = {},
+  opts: { 
+    lockType?: boolean; 
+    lockRequisites?: boolean;
+    onCreateOperation?: (name: string) => Promise<number | null>; 
+  } = {},
+  
 ): HeaderFieldDef[] {
   const isProd = doc.docType === DOC_TYPE_PRODUCTION;
   const lockReq = opts.lockRequisites === true;
@@ -103,7 +108,7 @@ export function headerFields(
     { prop: 'vehicle', label: 'Автомобиль', type: 'text', span: 12, placeholder: 'гос.номер автомобиля', hidden: isProd },
     { prop: 'brand',   label: 'Марка',      type: 'text', span: 12, placeholder: 'марка автомобиля',     hidden: isProd },
     { prop: 'driver',  label: 'Водитель',   type: 'text', placeholder: 'ФИО водителя',              hidden: isProd },
-    { prop: 'operationId', label: 'Операция', type: 'select', meta: 'operations', disabled: lockReq },
+    { prop: 'operationId', label: 'Операция', type: 'select', meta: 'operations', disabled: lockReq, onCreate: opts.onCreateOperation },
     { prop: 'warehouseId', label: 'Склад',    type: 'select', meta: 'warehouses', disabled: lockReq },
   ]);
 }
