@@ -15,7 +15,8 @@ from .db import (
     select_receipt_contract_meta, select_receipt_contract_doc, select_receipt_contract_briefs, select_receipt_contract_schedule, save_receipt_contract_doc, create_receipt_contract_nomenclature, delete_receipt_contract_doc,
     save_receipt_contract_shipment_doc, delete_receipt_contract_shipment_doc, select_receipt_contract_shipment_doc, select_receipt_contract_shipment_meta,
     select_receipt_operation_materials, select_receipt_material_tare_ranges, select_receipt_journal,
-    DocumentExistsError, ItemsExistsError, ItemsConsumptionError, MaterialError, NameConflict
+    DocumentExistsError, ItemsExistsError, ItemsConsumptionError, MaterialError, NameConflict,
+    DOC_TYPE_SUPPLIER, DOC_TYPE_PRODUCTION, VALID_DOC_TYPES, MAX_PAGE_SIZE, DEFAULT_PAGE_SIZE
 )
 from .scada_db import select_scada_test_data, tdatetime_to_iso
 
@@ -87,6 +88,11 @@ __all__ = (
     "ItemsExistsError",
     "ItemsConsumptionError",
     "NameConflict",
+    "DOC_TYPE_SUPPLIER",
+    "DOC_TYPE_PRODUCTION", 
+    "VALID_DOC_TYPES",
+    "MAX_PAGE_SIZE",
+    "DEFAULT_PAGE_SIZE",
     "select_scada_test_data",
     "select_receipt_meta",
     "select_receipt_docs",
