@@ -26,6 +26,15 @@ MATERIAL_KIND_PROBE = 1
 
 DUP_ENTRY = 1062
 
+DOC_TYPE_SUPPLIER = 0
+DOC_TYPE_PRODUCTION = 1
+
+VALID_DOC_TYPES = {DOC_TYPE_SUPPLIER, DOC_TYPE_PRODUCTION}
+
+MAX_PAGE_SIZE = 500
+DEFAULT_PAGE_SIZE = 100
+
+
 async def select_materials_data(
     conn: Connection, 
     materials: str = '',
@@ -2381,14 +2390,6 @@ async def fetch_sample_kind(conn, sample_id: int) -> int | None:
         )
         row = await cur.fetchone()
         return row["measure_kind"] if row else None
-
-DOC_TYPE_SUPPLIER = 0
-DOC_TYPE_PRODUCTION = 1
-
-VALID_DOC_TYPES = {DOC_TYPE_SUPPLIER, DOC_TYPE_PRODUCTION}
-
-MAX_PAGE_SIZE = 500
-DEFAULT_PAGE_SIZE = 100
 
 
 def parse_date(value: str | None) -> datetime.date | None:

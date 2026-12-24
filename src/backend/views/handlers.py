@@ -19,11 +19,11 @@ from db import (check_user, select_task, select_tasks, change_password, select_m
                 select_receipt_contract_meta, select_receipt_contract_doc, select_receipt_contract_briefs, select_receipt_contract_schedule, save_receipt_contract_doc, create_receipt_contract_nomenclature, delete_receipt_contract_doc,
                 save_receipt_contract_shipment_doc, delete_receipt_contract_shipment_doc, select_receipt_contract_shipment_doc, select_receipt_contract_shipment_meta,
                 select_receipt_operation_materials, select_receipt_material_tare_ranges, select_receipt_journal, 
-                VALID_DOC_TYPES, DOC_TYPE_SUPPLIER, DOC_TYPE_PRODUCTION, DEFAULT_PAGE_SIZE
                 )
 
 from utils import jsonify
 from db import DocumentExistsError, ItemsExistsError, ItemsConsumptionError, MaterialError, NameConflict
+from db import DOC_TYPE_SUPPLIER, DOC_TYPE_PRODUCTION, DEFAULT_PAGE_SIZE
 import json
 import asyncio
 import sqlite3
