@@ -2014,8 +2014,7 @@ async def get_material_id(conn: Connection, material: str) -> int:
             "INSERT INTO material (material, kind) VALUES (%(material)s, %(kind)s)",
             {"material": material, "kind": MATERIAL_KIND_MATERIAL},
         )
-        await cur.execute("SELECT LAST_INSERT_ID() AS id")
-        return (await cur.fetchone())["id"]
+        return cur.lastrowid
 
 
 async def get_operation_id(conn: Connection, operation_name: str) -> int:
@@ -2031,8 +2030,7 @@ async def get_operation_id(conn: Connection, operation_name: str) -> int:
             "INSERT INTO operations (name) VALUES (%(name)s)",
             {"name": operation_name},
         )
-        await cur.execute("SELECT LAST_INSERT_ID() AS id")
-        return (await cur.fetchone())["id"]
+        return cur.lastrowid
 
 async def search_materials(conn: Connection, material_substring: str, limit: int):
     if not material_substring:
