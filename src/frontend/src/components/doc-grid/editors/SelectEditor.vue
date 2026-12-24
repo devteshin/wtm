@@ -87,6 +87,10 @@ function onEsc(e: KeyboardEvent): void {
 // оболочка нужна, чтобы найти внутренний инпут селекта
 const shellRef = ref<HTMLElement | null>(null);
 
+// имя текущего значения ячейки — источник подстановки
+const selectedLabel = computed(() =>
+  (props.params.options ?? []).find((o) => o.id === props.params.value)?.name ?? '');
+
 onMounted(() => {
   original.value = (props.params.value as number) ?? null;
   value.value = original.value;
@@ -96,17 +100,20 @@ onMounted(() => {
     if (!input) return;
 
     input.focus();
-
-    // клик от двойного клика доходит до общего предка ячейки и селекта,
-    // а не до самого селекта — панель открываем синтетическим кликом
     input.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
 
-    // правка по клавише: ag-grid глотает первый символ и отдаёт его
-    // редактору через eventKey — вводим его в инпут вручную
     const key = props.params.eventKey;
     if (key && key.length === 1) {
+      // правка с клавиатуры — как раньше, пишем с чистого листа
       input.value = key;
       input.dispatchEvent(new Event('input', { bubbles: true }));
+    } else if (selectedLabel.value) {
+      // вход в ячейку без ввода — подставляем имя, курсор в конец:
+      // можно дописать « 4%» и уйти в «Создать …»
+      const label = selectedLabel.value;
+      input.value = label;
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+      input.setSelectionRange(label.length, label.length);
     }
   });
 });

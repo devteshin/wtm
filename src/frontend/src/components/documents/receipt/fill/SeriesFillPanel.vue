@@ -7,6 +7,7 @@ import {
   computeFreeRanges, rangesIntersect, MAX_TARE_NUM
 } from '@/components/documents/shared/fill-panel';
 import CreatableSelect from '@/components/shared/CreatableSelect.vue';
+import { FolderOpened } from '@element-plus/icons-vue';
 
 const props = withDefaults(defineProps<{
   initialStartNumber?: number;
@@ -106,12 +107,23 @@ const onSubmit = (): void => {
       <div class="fill-row">
 
         <el-form-item label="Материал">
-          <CreatableSelect v-model="form.material" :options="materialOptions"
-                          :loading="materialOptionsLoading" style="width: 240px"
-                          :on-create="createMaterial"
-                          @change="onMaterialChange" />
-          <el-link v-if="materialsLimited" type="primary" :underline="false" class="all-materials"
-                  @click="emit('use-all-materials')">показать все материалы</el-link>
+          <div class="material-field">
+            <CreatableSelect
+              v-model="form.material"
+              :options="materialOptions"
+              :loading="materialOptionsLoading"
+              class="material-select"
+              :on-create="createMaterial"
+              @change="onMaterialChange" />
+            <el-tooltip content="Загрузить все опции" placement="top">
+              <el-button
+                v-if="materialsLimited"
+                class="all-materials-btn"
+                :icon="FolderOpened"
+                text
+                @click="emit('use-all-materials')" />
+            </el-tooltip>
+          </div>
         </el-form-item>
 
         <el-form-item label="Вид материала">
@@ -199,5 +211,18 @@ const onSubmit = (): void => {
   margin-top: 4px;
 }
 
+.material-field {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.material-select {
+  width: 280px;   
+}
+
+.all-materials-btn {
+  flex: none;
+}
 
 </style>

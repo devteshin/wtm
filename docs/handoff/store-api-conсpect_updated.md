@@ -27,9 +27,23 @@ async fetchMeasurementsMeta(
 
 - `checkToken()` + подстановка заголовка `token`;
 - **403 → очистка токена и редирект на `/login`** с броском `UnauthorizedError`;
-- разбор `detail` из JSON-тела ошибки, ошибка получает поле `status`;
+- разбор `detail` из JSON-тела ошибки; ошибка — экземпляр `ApiRequestError` с полем `status`;
 - `204` → `undefined` без попытки парсить JSON;
 - строгая типизация через дженерик.
+
+Класс ошибки (живёт в модуле API-клиента, экспортируется для компонентов):
+
+```ts
+export class ApiRequestError extends Error {
+    status: number;
+    constructor(message: string, status: number) {
+        super(message);
+        this.status = status;
+    }
+}
+```
+
+В `request()` вместо старого хака `Object.assign(new Error(...), { status })` — явный `throw new ApiRequestError(detail || \`HTTP ${response.status}\`, response.status)`. Проверки статуса в компонентах — через `e instanceof ApiRequestError && e.status === 409`, без кастов. Наследование от `Error` гарантирует: существующие `catch` с проверкой `e instanceof Error ? e.message : ...` продолжают работать без правок.
 
 Строители URL:
 
@@ -50,23 +64,24 @@ async fetchMeasurementsMeta(
 
 ## Конвенция по мутациям (POST/PUT/DELETE)
 
-Мутации в `request()` не оборачиваются (там нет retry — правильно). Каждая вручную проверяет статус и бросает осмысленную ошибку:
+Мутации в `request()` не оборачиваются (там нет retry — правильно). Новые мутации идут через `request<T>()`; ошибки не глотаются — `request()` бросает `ApiRequestError` со статусом и `detail`, UI решает, как показать:
 
 ```ts
-const response = await fetch(url, { method: "POST", headers, body: JSON.stringify(payload) });
-if (!response.ok) {
-    // распарсить тело → errorMessage = errorData.message || responseBody || "Неизвестная ошибка"
-    throw new Error(errorMessage);
+async createMaterial(payload: frontend.INamePayload): Promise<number> {
+    const body = await this.request<frontend.ICreatedId>(
+        `${BASE_URL}/${MATERIAL_CREATE}`,
+        { method: "POST", body: JSON.stringify(payload) },
+    );
+    return body.id;
 }
 ```
 
-Типовой контракт результата для UI:
+Контракты по состоянию:
 
-- создание: `createArrival` → `new_doc_id`, `createMaterial` → `new_material_id`, `updateOperation`/`updateTask` → id;
-- удаление/обновление: `deleteArrival`/`deleteOperation` → `boolean success`;
-- внутри мутаций ошибки ловятся в `handleError(error)` (alert) и метод возвращает `null`/`0`/`false` вместо throw.
+- **переведены (громкие)**: методы измерений (`createMeasurementData`, `updateMeasurementData`, upsert/delete value), `createMaterial`/`createOperation` → унифицированный ответ `{"id": number}`, сигнатура `Promise<number>`;
+- **ещё легаси (тихие)**: `createArrival` → `new_doc_id`, `updateOperation`/`updateTask` → id, `deleteArrival`/`deleteOperation` → `boolean success`; ошибки ловятся в `handleError` (alert), метод возвращает `null`/`0`/`false` вместо throw — переводить по мере касания.
 
-Методы измерений (`createMeasurementData`, `updateMeasurementData`, upsert/delete value) уже переведены на `request()` — **они не глотают ошибки**, а пробрасывают. Это важная развилка: «тихие» мутации (alert + флаг) vs «громкие» (throw наверх). При доработке придерживайтесь громких — компонент сам решает, как показать ошибку.
+Бэкенд отдаёт ошибки единообразно: `{"detail": "..."}` с честным статусом (400 — валидация, 404 — не найдено, 409 — конфликт имён `NameConflict`). Старая спецификация «0 = имя зарезервировано пробой» больше не используется: конфликт приходит как 409, в компоненте (`onConfirmCreate`) 409 обрабатывается как warning с возможностью исправить имя и повторить; мёртвые ветки `id === 0` / `id == null` удалены.
 
 ## Конвенция по стору
 
@@ -99,7 +114,7 @@ const fetchXxxData = (params?: frontend.IXxxQueryParams) => {
 4. **`fetchProductionGraphData`** в сторе: если `type` не задан — возвращает `undefined` (промис без значения), а в API `params` имеет дефолт `{}` — несоответствие ожиданий.
 5. **`fetchArrival` / `fetchTask`**: при 404/не-200 делается `location.href` редирект, но код продолжает выполняться → `response.json()` всё равно упадёт. В `request()` эта проблема уже решена — повод перевести эти методы на него.
 6. **`fetchMeasurementsChart` в API требует `params.meas_id`** (строго), стор прокидывает параметры — убедиться, что все вызовы передают `meas_id`.
-7. **`handleError`** ловит и `throw` внутри самого метода мутации — т.е. мутации глотают ошибки; при рефакторинге решить, остаётся ли контракт «тихих» мутаций.
+7. **`handleError`** ловит и `throw` внутри самого метода мутации — т.е. легаси-мутации глотают ошибки. Контракт решён: новые мутации — «громкие» через `request()`; `handleError` остаётся только в легаси до перевода. `createMaterial`/`createOperation` уже переведены.
 8. **Дублирование 403-логики** в старых методах — главный источник рассинхрона; целевое поведение живёт в `request()`.
 9. Мелочи: `window.localStorage.removeItem` vs `localStorage.removeItem` — унифицировать; `METRICS_INVENOTORY_AGING` — опечатка в имени константы.
 
@@ -111,7 +126,7 @@ const fetchXxxData = (params?: frontend.IXxxQueryParams) => {
 4. В сторе: ref с типом `ref<IXxx[] | null>(null)`, fetch-метод по шаблону с `.then/.finally`.
 5. Если запрос может лететь параллельно с меняющимся контекстом — задуматься о seq-счётчике (по образцу `fetchSelectionPair`) или дедупликации (по образцу `metaInFlight`).
 6. Экспортировать из стора и метод, и ref.
-7. Для мутаций: POST/PUT без retry, `throw new Error(detail)`, UI-слой решает, как показывать ошибку.
+7. Для мутаций: POST/PUT без retry, через `request<T>()`; ошибки приходят как `ApiRequestError` — UI-слой решает, как показывать (409 → warning, остальное → error).
 8. Старый метод с тем же URL (если был) — удалить или перевести на `request()`; закомментированный старый код удалять, история есть в git.
 
 ## Шпаргалка по разделению ответственности

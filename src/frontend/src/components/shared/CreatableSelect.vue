@@ -1,9 +1,10 @@
 <!-- src/components/shared/CreatableSelect.vue -->
 <script setup lang="ts">
-import { ref, computed } from 'vue';
+import { ref, computed, watch, nextTick } from 'vue';
 
 type Opt = { id: number; name: string };
 const CREATE_TOKEN = '__create__';
+
 
 const props = withDefaults(defineProps<{
   modelValue: number | null;
@@ -11,7 +12,6 @@ const props = withDefaults(defineProps<{
   placeholder?: string;
   clearable?: boolean;
   loading?: boolean;
-  /** создатель: id или null (отмена/ошибка); нет — опции «Создать» не будет */
   onCreate?: (name: string) => Promise<number | null>;
 }>(), {
   placeholder: 'не задан',
@@ -28,6 +28,17 @@ const emit = defineEmits<{
 const query = ref('');
 const prev = ref<number | null>(null);
 
+const selectKey = ref(0);
+
+
+/** значение владеет сам компонент: EP обновляется синхронно, родителю — эхо */
+const inner = ref<number | null>(props.modelValue);
+watch(() => props.modelValue, (v) => {
+  if (v !== inner.value) inner.value = v;
+});
+
+const shellRef = ref<HTMLElement | null>(null);
+
 const normalize = (s: string): string => s.trim().replace(/\s+/g, ' ').toLowerCase();
 
 const shownOptions = computed(() => {
@@ -42,17 +53,32 @@ const shownOptions = computed(() => {
   return list;
 });
 
-// свой filter-method отключает встроенную фильтрацию — фильтруем в shownOptions
+const selectedLabel = computed(() =>
+  props.options.find((o) => o.id === inner.value)?.name ?? '');
+
+/** подставить имя выбранного в инпут — сценарий «дописать к существующему» */
+function prefillQuery(): void {
+  if (!selectedLabel.value) return;
+  const input = shellRef.value?.querySelector<HTMLInputElement>('input');
+  if (!input) return;
+  input.value = selectedLabel.value;
+  input.dispatchEvent(new Event('input', { bubbles: true }));
+}
+
 const onFilter = (q: string): void => { query.value = q; };
 
 const onSelect = (raw: number | string | null): void => {
-  const v = raw === '' ? null : raw;          // clearable отдаёт ''
+  const v = raw === '' ? null : raw;
   if (v === CREATE_TOKEN) {
     const name = query.value.trim();
-    emit('update:modelValue', prev.value);    // токен в поле не попадает
+    const restore = prev.value;
     query.value = '';
+    inner.value = null;      // токен и правка не коммитятся в модель
+    selectKey.value++;       // чистый внутренний стейт вместо битого кэша подписей
+    void nextTick(() => { inner.value = restore; });
     void props.onCreate?.(name).then((id) => {
       if (id != null) {
+        inner.value = id;
         emit('update:modelValue', id);
         emit('change', id);
       }
@@ -64,21 +90,33 @@ const onSelect = (raw: number | string | null): void => {
 };
 
 const onVisibleChange = (v: boolean): void => {
-  if (v) { prev.value = props.modelValue; query.value = ''; }
+  if (v) {
+    prev.value = inner.value;
+    void nextTick(prefillQuery);
+  }
 };
 </script>
 
 <template>
-  <el-select-v2
-    :model-value="modelValue"
-    :options="shownOptions"
-    :teleported="false"
-    filterable
-    :filter-method="onFilter"
-    :loading="loading"
-    :clearable="clearable"
-    :placeholder="placeholder"
-    @change="onSelect"
-    @visible-change="onVisibleChange"
-  />
+  <div ref="shellRef" class = "creatable-select">
+    <el-select-v2
+      :key="selectKey"
+      v-model="inner"
+      :options="shownOptions"
+      :teleported="false"
+      filterable
+      :filter-method="onFilter"
+      :loading="loading"
+      :clearable="clearable"
+      :placeholder="placeholder"
+      @change="onSelect"
+      @visible-change="onVisibleChange"
+    />
+  </div>
 </template>
+
+<style scoped>
+  .creatable-select {
+    width: 100%;
+  }
+</style>
