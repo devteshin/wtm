@@ -23,7 +23,7 @@ from db import (check_user, select_task, select_tasks, change_password, select_m
 
 from utils import jsonify
 from db import DocumentExistsError, ItemsExistsError, ItemsConsumptionError, MaterialError, NameConflict
-from db import DOC_TYPE_SUPPLIER, DOC_TYPE_PRODUCTION, DEFAULT_PAGE_SIZE
+from db import DOC_TYPE_SUPPLIER, DOC_TYPE_PRODUCTION, DEFAULT_PAGE_SIZE, VALID_DOC_TYPES
 import json
 import asyncio
 import sqlite3
