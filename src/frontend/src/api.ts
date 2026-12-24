@@ -80,7 +80,7 @@ class ClientAPI {
         }
     }
 
-    private buildQuery(params: Record<string, unknown>): string {
+    private buildQuery<T extends object>(params: T): string {
         const qs = new URLSearchParams();
         Object.entries(params).forEach(([key, value]) => {
             if (value !== undefined && value !== null) {
@@ -1206,6 +1206,16 @@ class ClientAPI {
         return this.requestSafe(() =>
             this.request<frontend.ITareNumberRanges>(`${BASE_URL}/receipt/material/tare_ranges${qs ? `?${qs}` : ''}`));
     };
+
+    async fetchReceiptJournal(
+        params: frontend.IReceiptJournalQuery,
+    ): Promise<frontend.IReceiptJournalPage> {
+        const qs = this.buildQuery(params);
+        // журнал — тяжёлый GET: обрыв и 5xx retray-им, 4xx — нет
+        return this.requestSafe(() => this.request<frontend.IReceiptJournalPage>(
+            `${BASE_URL}/receipt/journal${qs ? `?${qs}` : ""}`,
+        ));
+    }
 
     
 }

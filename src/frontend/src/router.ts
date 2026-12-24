@@ -1,7 +1,13 @@
-import { RouteRecordRaw, createRouter, createWebHistory } from "vue-router";
+import { createRouter, createWebHistory } from "vue-router";
 import { ElMessage } from "element-plus";
 import type { RouteLocationNormalized, NavigationGuardNext } from "vue-router";
 import useApplicationStore from "@/store";
+import type { RouteRecordRaw, RouteLocationNormalizedLoaded } from "vue-router";
+
+function numParam(route: RouteLocationNormalizedLoaded, key: string): number | null {
+    const value = route.params[key];
+    return typeof value === "string" ? parseInt(value, 10) : null;
+}
 
 function guardValidStockId(
   to: RouteLocationNormalized,
@@ -32,25 +38,27 @@ const routes: Array<RouteRecordRaw> = [
         path: "/stock/:stockID",
         component: () => import("@/Pages/TasksListPage.vue"),
         props: route => ({
-            stockID: (typeof route.params.stockID === "string") ? parseInt(route.params.stockID) : null
+            stockID: numParam(route, "stockID"),
         }),
         beforeEnter: guardValidStockId,
     },
     {
         path: "/stock/:stockID/task/:taskID/material/:materialID",
         component: () => import("@/Pages/TaskPage/index.vue"),
-        props: route => ({
-            stockID: (typeof route.params.stockID === "string") ? parseInt(route.params.stockID) : null,
-            taskID: (typeof route.params.taskID === "string") ? parseInt(route.params.taskID) : null,
-            materialID: (typeof route.params.materialID === "string") ? parseInt(route.params.materialID) : null
+
+        props: (route) => ({
+            stockID: numParam(route, "stockID"),
+            taskID: numParam(route, "taskID"),
+            materialID: numParam(route, "materialID"),
         }),
+        
         beforeEnter: guardValidStockId,
     },
     {
         path: "/stock/:stockID/operations",
         component: () => import("@/Pages/OperationsListPage.vue"),
         props: route => ({
-            stockID: (typeof route.params.stockID === "string") ? parseInt(route.params.stockID) : null
+            stockID: numParam(route, "stockID"),
         }),
         beforeEnter: guardValidStockId,
     },
@@ -58,18 +66,18 @@ const routes: Array<RouteRecordRaw> = [
         path: "/stock/:stockID/operation/:operationID",
         component: () => import("@/Pages/OperationPage/OperationDocsTable.vue"),
         props: route => ({
-            stockID: (typeof route.params.stockID === "string") ? parseInt(route.params.stockID) : null,
-            operationID: (typeof route.params.operationID === "string") ? parseInt(route.params.operationID) : null
+            stockID: numParam(route, "stockID"),
+            operationID: numParam(route, "operationID"),
         }),
         beforeEnter: guardValidStockId,
     },
     {
-        path: "/stock/:stockID/operation/:operationID/doc/:docID/",
+        path: "/stock/:stockID/operation/:operationID/doc/:docID",
         component: () => import("@/Pages/OperationPage/OperationDoc.vue"),
         props: route => ({
-            stockID: (typeof route.params.stockID === "string") ? parseInt(route.params.stockID) : null,
-            operationID: (typeof route.params.operationID === "string") ? parseInt(route.params.operationID) : null,
-            docID: (typeof route.params.docID === "string") ? parseInt(route.params.docID) : null
+            stockID: numParam(route, "stockID"),
+            operationID: numParam(route, "operationID"),
+            docID: numParam(route, "docID"),
         }),
         beforeEnter: guardValidStockId,
     },
@@ -110,10 +118,6 @@ const routes: Array<RouteRecordRaw> = [
         component: () => import("@/Pages/MeasurementPage/MeasurementsMultiLayout.vue"),
     },
     {
-        path: '/test_receipt',
-        component: () => import('@/components/documents/receipt/ReceiptDoc.vue'),
-    },
-    {
         path: '/test_receipt_contracts',
         component: () => import('@/components/documents/receipt-contract/ReceiptContracts.vue'),
     },
@@ -122,8 +126,36 @@ const routes: Array<RouteRecordRaw> = [
         component: () => import('@/Pages/TestScada.vue')
     },
     {
-    path: '/test_contract_shipment',
-    component: () => import('@/components/documents/contract-shipment/TestContractShipmentDoc.vue'),
+        path: '/test_contract_shipment',
+        component: () => import('@/components/documents/contract-shipment/TestContractShipmentDoc.vue'),
+    },
+
+    {
+        path: "/receipts",
+        redirect: () => {
+            const kind = localStorage.getItem("receipt-journal-kind");
+            return `/receipts/journal/${kind === "production" ? "production" : "supplier"}`;
+        },
+    },
+    {
+        path: "/receipts/journal/:kind(supplier|production)?",
+        name: "receipt-journal",
+        component: () => import("@/components/documents/journal/DocumentJournalPage.vue"),
+    },
+    {
+        path: "/receipts/doc/:kind(supplier|production)/new",
+        name: "receipt-doc-new",
+        component: () => import("@/components/documents/receipt/ReceiptDoc.vue"),
+    },
+    {
+        path: "/receipts/doc/:kind(supplier|production)/:docId(\\d+)",
+        name: "receipt-doc",
+        component: () => import("@/components/documents/receipt/ReceiptDoc.vue"),
+    },
+    // старый тестовый маршрут оставляем, пока не проверим новые
+    {
+        path: '/test_receipt',
+        component: () => import('@/components/documents/receipt/ReceiptDoc.vue'),
     },
 
     

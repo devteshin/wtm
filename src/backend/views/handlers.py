@@ -18,7 +18,8 @@ from db import (check_user, select_task, select_tasks, change_password, select_m
                 select_receipt_meta, select_receipt_docs, save_receipt_doc,
                 select_receipt_contract_meta, select_receipt_contract_doc, select_receipt_contract_briefs, select_receipt_contract_schedule, save_receipt_contract_doc, create_receipt_contract_nomenclature, delete_receipt_contract_doc,
                 save_receipt_contract_shipment_doc, delete_receipt_contract_shipment_doc, select_receipt_contract_shipment_doc, select_receipt_contract_shipment_meta,
-                select_receipt_operation_materials, select_receipt_material_tare_ranges,
+                select_receipt_operation_materials, select_receipt_material_tare_ranges, select_receipt_journal, 
+                VALID_DOC_TYPES, DOC_TYPE_SUPPLIER, DOC_TYPE_PRODUCTION, DEFAULT_PAGE_SIZE
                 )
 
 from utils import jsonify
@@ -305,6 +306,46 @@ async def get_receipt_material_tare_ranges(request: Request):
     material_id = request.query.get("material_id")
     async with request.app["db"].acquire() as conn:
         rows = await select_receipt_material_tare_ranges(conn, material_id)
+    return await jsonify(rows, request)
+
+def query_int(request: Request, name: str, default: int | None = None) -> int:
+    """query-параметр -> int; мусор -> 400. Без параметра — default."""
+    raw = request.query.get(name)
+    if raw is None or raw == "":
+        if default is None:
+            raise ApiError(400, f"Параметр '{name}' обязателен")
+        return default
+    try:
+        return int(raw)
+    except ValueError:
+        raise ApiError(400, f"Параметр '{name}' должен быть числом") from None
+
+
+def query_date(request: Request, name: str) -> datetime.date | None:
+    raw = request.query.get(name)
+    if raw is None or raw == "":
+        return None
+    try:
+        return datetime.date.fromisoformat(raw)
+    except ValueError:
+        raise ApiError(400, f"Параметр '{name}' должен быть датой YYYY-MM-DD") from None
+
+
+
+async def get_receipt_journal(request: Request):
+    """GET /receipt/journal — построчный журнал приёмки (документ/материал)."""
+    doc_type = query_int(request, "doc_type")          # обязательный
+    if doc_type not in VALID_DOC_TYPES:
+        raise ApiError(400, f"doc_type должен быть {DOC_TYPE_SUPPLIER} или {DOC_TYPE_PRODUCTION}")
+
+    date_from = query_date(request, "date_from")
+    date_to = query_date(request, "date_to")
+    search = (request.query.get("search") or "").strip() or None
+    page = query_int(request, "page", default=1)
+    page_size = query_int(request, "page_size", default=DEFAULT_PAGE_SIZE)
+
+    async with request.app["db"].acquire() as conn:
+        rows = await select_receipt_journal(conn, doc_type, date_from, date_to, search, page, page_size)
     return await jsonify(rows, request)
 
 async def get_receipt_docs(request: Request):

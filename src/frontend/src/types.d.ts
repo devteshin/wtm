@@ -863,11 +863,42 @@ declare namespace frontend {
     export interface IReceiptShipmentDeleteResult { ok: boolean; }
 
     export interface INamePayload {
-    name: string;
+        name: string;
     }
 
     export interface ICreatedId {
         id: number;
     }
+
+    interface IReceiptJournalQuery {
+        doc_type: 0 | 1;
+        date_from?: string;
+        date_to?: string;
+        search?: string;
+        page?: number;
+        page_size?: number;
+    }
+
+    interface IReceiptJournalRow {
+        doc_id: number;
+        doc_number: string;
+        doc_date: string;
+        doc_type: number;
+        supplier_name: string | null;
+        stock_from_name: string | null;
+        operation_name: string | null;
+        stock_name: string | null;
+        material_id: number | null;
+        material_name: string | null;
+        gross_weight: number | null;
+        net_weight: number | null;
+    }
+
+    interface IReceiptJournalPage {
+        total: number;
+        items: IReceiptJournalRow[];
+    }
+
+
 
 }

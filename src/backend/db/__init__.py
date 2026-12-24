@@ -14,7 +14,7 @@ from .db import (
     select_receipt_meta, select_receipt_docs, save_receipt_doc, 
     select_receipt_contract_meta, select_receipt_contract_doc, select_receipt_contract_briefs, select_receipt_contract_schedule, save_receipt_contract_doc, create_receipt_contract_nomenclature, delete_receipt_contract_doc,
     save_receipt_contract_shipment_doc, delete_receipt_contract_shipment_doc, select_receipt_contract_shipment_doc, select_receipt_contract_shipment_meta,
-    select_receipt_operation_materials, select_receipt_material_tare_ranges,
+    select_receipt_operation_materials, select_receipt_material_tare_ranges, select_receipt_journal,
     DocumentExistsError, ItemsExistsError, ItemsConsumptionError, MaterialError, NameConflict
 )
 from .scada_db import select_scada_test_data, tdatetime_to_iso
@@ -104,5 +104,6 @@ __all__ = (
     "select_receipt_contract_shipment_meta",
     "select_receipt_operation_materials",
     "select_receipt_material_tare_ranges",
+    "select_receipt_journal",
     "tdatetime_to_iso"    
 )

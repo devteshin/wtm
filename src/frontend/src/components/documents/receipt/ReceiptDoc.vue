@@ -114,6 +114,8 @@ import { useReceiptMetaStore, type MetaKey } from '@/storeReceiptMeta.js';
 import { docToState, stateToPayload } from './receipt.mapping';
 import useApplicationStore from '@/store';
 import { ApiRequestError } from "@/api";
+import type { ReceiptKind } from '@/components/documents/journal/journal.types.js';
+import { useRoute, useRouter } from 'vue-router';
 
 const meta = useReceiptMetaStore();
 const appStore = useApplicationStore();
@@ -125,6 +127,14 @@ const props = defineProps<{
   presetWarehouseId?: number;      // склад передан снаружи — read-only
   presetOperationId?: number;      // операция передана снаружи — read-only
 }>();
+
+const route = useRoute();
+const router = useRouter();
+
+const kindToType: Record<ReceiptKind, ReceiptDocType> = {
+  supplier: DOC_TYPE_SUPPLIER,
+  production: DOC_TYPE_PRODUCTION,
+};
 
 const useNextOpFlag = ref(false);
 
@@ -141,8 +151,41 @@ const fields = computed(() => headerFields(doc.value, {
 }));
 const cols = computed(() => columns(doc.value.docType));
 
+function isReceiptRoute(): boolean {
+  return route.name === 'receipt-doc' || route.name === 'receipt-doc-new';
+}
 
-onMounted(meta.load);
+async function applyRoute(): Promise<void> {
+  if (!isReceiptRoute()) return; // ушли со страницы или старый props-режим
+
+  if (route.name === 'receipt-doc') {
+    const docId = Number(route.params.docId);
+    if (doc.value.id === docId) return; // этот документ уже открыт
+    await loadById(docId);
+    return;
+  }
+
+  // /new: если вид сменился — новый пустой документ нужного типа;
+  // если вид тот же и документ ещё не сохранён — ничего не трогаем
+  const kind: ReceiptKind = route.params.kind === 'production' ? 'production' : 'supplier';
+  const type = kindToType[kind];
+  if (doc.value.id == null && doc.value.docType === type) return;
+  startNewDoc(type);
+}
+
+
+onMounted(async () => {
+  await meta.load();
+  if (!meta.ready) return;
+  await applyRoute();
+});
+
+watch(() => route.fullPath, () => {
+  if (!meta.ready) return;          // первичный монтированный applyRoute ещё не дошёл
+  void applyRoute();
+});
+
+
 provide(DOC_OPTIONS, (key) => meta.options(key as MetaKey));
 
 // ---------- табличная часть: зеркало DocGrid через v-model ----------
@@ -441,12 +484,10 @@ const pickOpen = computed({
   set: (v: boolean) => { if (!v) pickDocs.value = null; },
 });
 
-async function onPickRow(d: frontend.IReceiptDoc): Promise<void> {
-  if (opening.value) return;           // защита от двойного клика
-  pickOpen.value = false;              // диалог закрываем сразу — не ждём сеть
+async function loadById(docId: number): Promise<void> {
   opening.value = true;
   try {
-    const res = await api.fetchReceiptDoc({ doc_id: d.id });
+    const res = await api.fetchReceiptDoc({ doc_id: docId });
     if (!res.docs.length) {
       ElMessage.warning('Документ не найден');
       return;
@@ -457,6 +498,12 @@ async function onPickRow(d: frontend.IReceiptDoc): Promise<void> {
   } finally {
     opening.value = false;
   }
+}
+
+async function onPickRow(d: frontend.IReceiptDoc): Promise<void> {
+  if (opening.value) return;
+  pickOpen.value = false;
+  await loadById(d.id);
 }
 
 const saving = ref(false);
@@ -474,7 +521,13 @@ const onSave = async (): Promise<void> => {
     doc.value = { ...doc.value, id: res.doc_id };
     rangesCache.clear();
     occupiedRanges.value = null;
-    ElMessage.success('Документ сохранён');  
+    ElMessage.success('Документ сохранён'); 
+    if (route.name === 'receipt-doc-new') {
+      void router.replace({
+        name: 'receipt-doc',
+        params: { kind: route.params.kind, docId: res.doc_id },
+      });
+    }     
   } catch (e) {
     ElMessage.error(e instanceof Error ? e.message : 'Ошибка сохранения документа');
   } finally {
@@ -482,17 +535,20 @@ const onSave = async (): Promise<void> => {
   }
 };
 
-const onClear = (): void => {
-  // пакетная модель: серверу ничего не уходит — только локальный сброс
+function startNewDoc(type: ReceiptDocType): void {
   applyingDoc = true;
   gridRef.value?.clearAll();
   doc.value = {
-    ...createDoc(props.presetDocType ?? DOC_TYPE_SUPPLIER),
+    ...createDoc(type),
     warehouseId: props.presetWarehouseId ?? null,
     operationId: props.presetOperationId ?? null,
   };
   useNextOpFlag.value = false;
   void nextTick(() => { applyingDoc = false; });
+}
+
+const onClear = (): void => {
+  startNewDoc(doc.value.docType); // очищаем с сохранением текущего типа — как было
 };
 
 const onDeleteDoc = (): void => {

@@ -1,6 +1,8 @@
 # pylint: disable=too-many-lines
 
+import datetime
 import json
+from typing import Any
 
 from aiomysql import Connection, IntegrityError
 
@@ -2379,3 +2381,141 @@ async def fetch_sample_kind(conn, sample_id: int) -> int | None:
         )
         row = await cur.fetchone()
         return row["measure_kind"] if row else None
+
+DOC_TYPE_SUPPLIER = 0
+DOC_TYPE_PRODUCTION = 1
+
+VALID_DOC_TYPES = {DOC_TYPE_SUPPLIER, DOC_TYPE_PRODUCTION}
+
+MAX_PAGE_SIZE = 500
+DEFAULT_PAGE_SIZE = 100
+
+
+def parse_date(value: str | None) -> datetime.date | None:
+    """ISO-строка 'YYYY-MM-DD' -> date; None и мусор -> None."""
+    if not value:
+        return None
+    try:
+        return datetime.date.fromisoformat(value)
+    except ValueError:
+        return None
+
+
+def build_journal_filters(
+    doc_type: int,
+    date_from: str | None = None,
+    date_to: str | None = None,
+    search: str | None = None,
+) -> tuple[list[str], dict[str, Any]]:
+    """
+    Собирает условия WHERE журнала: общие для запроса данных и COUNT.
+
+    Возвращает (условия, параметры). Условия склеиваются через AND.
+    Несуществующие фильтры не попадают в SQL вовсе — не через IS NULL-заглушки,
+    иначе MySQL не использует индексы на doc_date.
+    """
+    if doc_type not in VALID_DOC_TYPES:
+        raise ValueError(f"doc_type must be one of {sorted(VALID_DOC_TYPES)}")
+
+    conditions = ["d.arrival_doc_type = %(doc_type)s"]
+    params: dict[str, Any] = {"doc_type": doc_type}
+
+    date_from_val = parse_date(date_from)
+    if date_from_val is not None:
+        conditions.append("d.doc_date >= %(date_from)s")
+        params["date_from"] = date_from_val
+
+    date_to_val = parse_date(date_to)
+    if date_to_val is not None:
+        # правая граница исключающая: прибавляем день, чтобы не срезать
+        # документы последнего дня (в doc_date есть время)
+        conditions.append("d.doc_date < %(date_to)s")
+        params["date_to"] = date_to_val + datetime.timedelta(days=1)
+
+    search_clean = (search or "").strip()
+    if search_clean:
+        conditions.append(
+            "(d.doc_number LIKE %(like)s OR c.name LIKE %(like)s)"
+        )
+        params["like"] = f"%{search_clean}%"
+
+    return conditions, params
+
+
+def build_page_params(page: int, page_size: int) -> dict[str, int]:
+    """Нормализация пагинации: без отрицательных и аномально больших страниц."""
+    page_size = min(max(int(page_size or DEFAULT_PAGE_SIZE), 1), MAX_PAGE_SIZE)
+    page = max(int(page or 1), 1)
+    return {"page_size": page_size, "offset": (page - 1) * page_size}
+
+
+async def select_receipt_journal(
+    conn,
+    doc_type: int,
+    date_from: str | None = None,
+    date_to: str | None = None,
+    search: str | None = None,
+    page: int = 1,
+    page_size: int = DEFAULT_PAGE_SIZE,
+) -> dict[str, Any]:
+    conditions, params = build_journal_filters(doc_type, date_from, date_to, search)
+    where_clause = " AND ".join(conditions)
+    params.update(build_page_params(page, page_size))
+
+    count_sql = f"""
+        SELECT COUNT(*) AS total
+        FROM arrival_doc AS d
+        LEFT JOIN companies AS c ON c.id = d.supplier_id
+        WHERE {where_clause}
+    """
+    # условия подзапроса агрегации — те же фильтры, но с другим алиасом
+    sub_conditions = [
+        "dd.arrival_doc_type = %(doc_type)s",
+    ]
+    if "date_from" in params:
+        sub_conditions.append("dd.doc_date >= %(date_from)s")
+    if "date_to" in params:
+        sub_conditions.append("dd.doc_date < %(date_to)s")
+    sub_where = " AND ".join(sub_conditions)
+
+    data_sql = f"""
+        SELECT
+            d.id            AS doc_id,
+            d.doc_number,
+            d.doc_date,
+            d.arrival_doc_type,
+            c.name          AS supplier_name,
+            sf.name         AS stock_from_name,
+            o.name          AS operation_name,
+            st.name         AS stock_name,
+            g.material      AS material_id,
+            m.name          AS material_name,
+            g.gross_weight,
+            g.net_weight
+        FROM arrival_doc AS d
+        LEFT JOIN (
+            SELECT a.doc_id, a.material,
+                   SUM(a.gross_weight) AS gross_weight,
+                   SUM(a.net_weight)   AS net_weight
+            FROM arrival AS a
+            INNER JOIN arrival_doc AS dd ON dd.id = a.doc_id
+            WHERE {sub_where}
+            GROUP BY a.doc_id, a.material
+        ) g ON g.doc_id = d.id
+        LEFT JOIN material   AS m  ON m.id = g.material
+        LEFT JOIN operations AS o  ON o.id = d.operation
+        LEFT JOIN stock      AS st ON st.id = d.stock
+        LEFT JOIN stock      AS sf ON sf.id = d.stock_from
+        LEFT JOIN companies  AS c  ON c.id = d.supplier_id
+        WHERE {where_clause}
+        ORDER BY d.doc_date DESC, d.id DESC
+        LIMIT %(page_size)s OFFSET %(offset)s
+    """
+    async with conn.cursor() as cur:
+        cur.execute(data_sql, params)
+        items = await cur.fetchall()
+        cur.execute(count_sql, params)
+        total = await cur.fetchone()["total"]
+
+
+    return {"total": total, "items": items}

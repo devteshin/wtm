@@ -22,6 +22,7 @@ import { useEditableGrid } from '@/components/doc-grid/useEditableGrid';
 import type { DocColDef, CreateOptionFn } from './types';
 import SelectEditor from './editors/SelectEditor.vue';
 import MultiSelectEditor from './editors/MultiSelectEditor.vue';
+import { appGridTheme } from './gridTheme';
 
 const props = defineProps<{
   /** начальные строки; дальше массив живёт внутри — наружу через v-model:rows */
@@ -178,17 +179,7 @@ const gridOptions: GridOptions = {
     ? { mode: 'singleRow', checkboxes: false, enableClickSelection: true }                                    // выбор кликом по строке
     : { mode: 'multiRow', checkboxes: true, headerCheckbox: true }, // как было
   
-  theme: themeQuartz.withParams({
-    cellHorizontalPadding: 8,
-    rowHeight: 36,
-    accentColor: 'var(--el-color-primary)',
-    selectedRowBackgroundColor:
-      'color-mix(in srgb, var(--el-color-primary) 14%, transparent)',
-    rowHoverColor:
-      'color-mix(in srgb, var(--el-color-primary) 8%, transparent)',
-    borderColor: 'var(--el-border-color-lighter)',
-    headerBackgroundColor: 'var(--el-fill-color-light)',
-  }),
+  theme: appGridTheme,
   onGridReady: (params) => {
     handlers.onGridReady(params);
     applyTotals();
