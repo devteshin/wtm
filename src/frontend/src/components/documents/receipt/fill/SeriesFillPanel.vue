@@ -63,8 +63,6 @@ const form = ref({
 const freeRanges = computed(() =>
   props.occupiedRanges ? computeFreeRanges(props.occupiedRanges, 1, MAX_TARE_NUM) : null);
 
-const shownFree = computed(() => (freeRanges.value ?? []).slice(0, 4));
-
 const collided = computed(() =>
   props.occupiedRanges && form.value.material != null
     ? rangesIntersect(props.occupiedRanges,
@@ -166,12 +164,11 @@ const onSubmit = (): void => {
     <div v-if="form.material != null" class="free-block">
       <template v-if="freeRanges && freeRanges.length">
         <span class="free-label">Свободные номера:</span>
-        <el-tag v-for="r in shownFree" :key="r.from" size="small" type="success" class="free-tag">
-           {{ formatRange(r) }}
+
+        <el-tag v-for="r in freeRanges" :key="r.from" size="small" type="success" class="free-tag">
+          {{ formatRange(r) }}
         </el-tag>
-        <el-tag v-if="freeRanges.length > shownFree.length" size="small" type="info">
-          ещё {{ freeRanges.length - shownFree.length }}
-        </el-tag>
+        
       </template>
       <span v-else-if="freeRanges" class="no-free">
         Свободных номеров не найдено — материал полностью оприходован
