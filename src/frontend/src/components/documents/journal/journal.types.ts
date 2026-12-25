@@ -28,6 +28,7 @@ export interface JournalKind<T extends JournalRowBase = JournalRowBase> {
   kind: ReceiptKind
   title: string
   createLabel: string
+  searchPlaceholder: string;
   columns: ColDef<T>[]
   fetchPage(query: JournalQuery): Promise<JournalPage<T>>
 }

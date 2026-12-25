@@ -21,6 +21,8 @@ const kind = computed<ReceiptKind>(() =>
 )
 const journal = computed(() => receiptJournals[kind.value])
 
+const searchPlaceholder = computed(() => journal.value.searchPlaceholder)
+
 const page = computed(() => Math.max(1, Number(route.query.page) || 1))
 const pageSize = 100
 const search = computed(() => String(route.query.search ?? ''))
@@ -136,21 +138,23 @@ function createDoc(next: ReceiptKind = kind.value) {
         />
       </el-select>
 
-      <el-date-picker
-        :model-value="dateRange"
-        type="daterange"
-        value-format="YYYY-MM-DD"
-        range-separator="—"
-        start-placeholder="С"
-        end-placeholder="По"
-        class="date-range"
-        @update:model-value="onDateRangeChange"
-      />
+      <div class="date-range-wrap">
+        <el-date-picker
+          :model-value="dateRange"
+          type="daterange"
+          format="DD.MM.YYYY"
+          value-format="YYYY-MM-DD"
+          range-separator="—"
+          start-placeholder="С"
+          end-placeholder="По"
+          @update:model-value="onDateRangeChange"
+        />
+      </div>
 
       <el-input
         v-model="searchInput"
         clearable
-        placeholder="Номер, поставщик или подразделение"
+        :placeholder="searchPlaceholder"
         class="journal-search"
         @keyup.enter="applySearch"
         @clear="applySearch"
@@ -215,15 +219,12 @@ function createDoc(next: ReceiptKind = kind.value) {
 .journal-toolbar {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;   /* ← добавить */
   gap: 8px;
 }
 
 .kind-select {
   width: 240px;
-}
-
-.date-range {
-  width: 280px;
 }
 
 .journal-search {
@@ -241,4 +242,15 @@ function createDoc(next: ReceiptKind = kind.value) {
   display: flex;
   justify-content: flex-end;
 }
+
+.date-range-wrap {
+  width: 300px;
+  flex: 0 0 auto;
+}
+
+.date-range-wrap :deep(.el-date-editor) {
+  width: 100% !important;
+  box-sizing: border-box;
+}
+
 </style>

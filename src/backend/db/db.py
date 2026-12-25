@@ -2423,10 +2423,19 @@ def build_journal_filters(
 
     search_clean = (search or "").strip()
     if search_clean:
+        if doc_type == DOC_TYPE_SUPPLIER:
+            third_field = "c.name"
+        elif doc_type == DOC_TYPE_PRODUCTION:
+            third_field = "o.name"
+        else:
+            raise ValueError(f"search is not supported for doc_type {doc_type}")
+
         conditions.append(
-            "(d.doc_number LIKE %(like)s OR c.name LIKE %(like)s)"
+            f"(d.doc_number LIKE %(like)s OR m.material LIKE %(like)s "
+            f"OR {third_field} LIKE %(like)s)"
         )
-        params["like"] = f"%{search_clean}%"
+        escaped = search_clean.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+        params["like"] = f"%{escaped}%"
 
     return conditions, params
 
