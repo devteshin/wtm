@@ -2460,12 +2460,6 @@ async def select_receipt_journal(
     where_clause = " AND ".join(conditions)
     params.update(build_page_params(page, page_size))
 
-    count_sql = f"""
-        SELECT COUNT(*) AS total
-        FROM arrival_doc AS d
-        LEFT JOIN companies AS c ON c.id = d.supplier_id
-        WHERE {where_clause}
-    """
     # условия подзапроса агрегации — те же фильтры, но с другим алиасом
     sub_conditions = [
         "dd.arrival_doc_type = %(doc_type)s",
@@ -2476,25 +2470,12 @@ async def select_receipt_journal(
         sub_conditions.append("dd.doc_date < %(date_to)s")
     sub_where = " AND ".join(sub_conditions)
 
-    data_sql = f"""
-        SELECT
-            d.id            AS doc_id,
-            d.doc_number,
-            d.doc_date,
-            d.arrival_doc_type  AS doc_type,
-            c.name          AS supplier_name,
-            sf.name         AS stock_from_name,
-            o.name          AS operation_name,
-            st.name         AS stock_name,
-            g.material      AS material_id,
-            m.material          AS material_name,
-            g.gross_weight,
-            g.net_weight
+    joins = """
         FROM arrival_doc AS d
         LEFT JOIN (
             SELECT a.doc_id, a.material,
-                   SUM(a.gross_weight) AS gross_weight,
-                   SUM(a.net_weight)   AS net_weight
+                SUM(a.gross_weight) AS gross_weight,
+                SUM(a.net_weight)   AS net_weight
             FROM arrival AS a
             INNER JOIN arrival_doc AS dd ON dd.id = a.doc_id
             WHERE {sub_where}
@@ -2506,9 +2487,29 @@ async def select_receipt_journal(
         LEFT JOIN stock      AS sf ON sf.id = d.stock_from
         LEFT JOIN companies  AS c  ON c.id = d.supplier_id
         WHERE {where_clause}
+    """
+
+    count_sql = f"SELECT COUNT(*) AS total {joins}"
+
+    data_sql = f"""
+        SELECT
+            d.id                 AS doc_id,
+            d.doc_number,
+            d.doc_date,
+            d.arrival_doc_type   AS doc_type,
+            c.name               AS supplier_name,
+            sf.name              AS stock_from_name,
+            o.name               AS operation_name,
+            st.name              AS stock_name,
+            g.material           AS material_id,
+            m.material           AS material_name,
+            g.gross_weight,
+            g.net_weight
+        {joins}
         ORDER BY d.doc_date DESC, d.id DESC
         LIMIT %(page_size)s OFFSET %(offset)s
     """
+
     async with conn.cursor() as cur:
         await cur.execute(data_sql, params)
         print(cur._executed)
