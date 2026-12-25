@@ -46,11 +46,21 @@ const onCellKeyDown = (e: CellKeyDownEvent): void => {
   }
 };
 
+// api нужен для обновлений после монтирования: колонки меняются при
+// переключении вида, строки — при каждой загрузке страницы
+let api: GridApi | null = null;
+
+const onGridReady = (params: { api: GridApi }): void => {
+  api = params.api;
+};
+
+
 const gridOptions: GridOptions = {
   columnDefs: props.columns as GridOptions['columnDefs'],
   rowData: props.rows,
   loading: props.loading,
-  getRowId: (p) => String(p.data?.docId ?? ''),
+  getRowId: (p) => `${p.data?.docId ?? 'none'}:${p.data?.materialId ?? 'none'}`,
+  onGridReady,
 
   // фокус ячейки оставляем: стрелки + Enter = открытие документа с клавиатуры
   suppressCellFocus: false,
@@ -68,13 +78,6 @@ const gridOptions: GridOptions = {
   onCellKeyDown,
 };
 
-// api нужен для обновлений после монтирования: колонки меняются при
-// переключении вида, строки — при каждой загрузке страницы
-let api: GridApi | null = null;
-
-const onGridReady = (params: { api: GridApi }): void => {
-  api = params.api;
-};
 
 watch(() => props.columns, (cols) => {
   api?.setGridOption('columnDefs', cols as GridOptions['columnDefs']);

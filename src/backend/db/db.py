@@ -2392,26 +2392,16 @@ async def fetch_sample_kind(conn, sample_id: int) -> int | None:
         return row["measure_kind"] if row else None
 
 
-def parse_date(value: str | None) -> datetime.date | None:
-    """ISO-строка 'YYYY-MM-DD' -> date; None и мусор -> None."""
-    if not value:
-        return None
-    try:
-        return datetime.date.fromisoformat(value)
-    except ValueError:
-        return None
-
-
 def build_journal_filters(
     doc_type: int,
-    date_from: str | None = None,
-    date_to: str | None = None,
+    date_from: datetime.date | None = None,
+    date_to: datetime.date | None = None,
     search: str | None = None,
 ) -> tuple[list[str], dict[str, Any]]:
-    """
-    Собирает условия WHERE журнала: общие для запроса данных и COUNT.
+    """Собирает условия WHERE журнала: общие для запроса данных и COUNT.
 
-    Возвращает (условия, параметры). Условия склеиваются через AND.
+    doc_type обязателен; date_from/date_to — готовые datetime.date из хендлера
+    (валидация на границе HTTP), search — уже очищенная строка.
     Несуществующие фильтры не попадают в SQL вовсе — не через IS NULL-заглушки,
     иначе MySQL не использует индексы на doc_date.
     """
@@ -2421,17 +2411,15 @@ def build_journal_filters(
     conditions = ["d.arrival_doc_type = %(doc_type)s"]
     params: dict[str, Any] = {"doc_type": doc_type}
 
-    date_from_val = parse_date(date_from)
-    if date_from_val is not None:
+    if date_from is not None:
         conditions.append("d.doc_date >= %(date_from)s")
-        params["date_from"] = date_from_val
+        params["date_from"] = date_from
 
-    date_to_val = parse_date(date_to)
-    if date_to_val is not None:
+    if date_to is not None:
         # правая граница исключающая: прибавляем день, чтобы не срезать
         # документы последнего дня (в doc_date есть время)
         conditions.append("d.doc_date < %(date_to)s")
-        params["date_to"] = date_to_val + datetime.timedelta(days=1)
+        params["date_to"] = date_to + datetime.timedelta(days=1)
 
     search_clean = (search or "").strip()
     if search_clean:
