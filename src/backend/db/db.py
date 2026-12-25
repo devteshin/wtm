@@ -2518,7 +2518,7 @@ async def select_receipt_journal(
         items = await cur.fetchall()
         await cur.execute(count_sql, params)
         print(cur._executed)
-        total = await cur.fetchone()["total"]
-
+        res = await cur.fetchone()
+        total = res["total"] if res else 0
 
     return {"total": total, "items": items}
