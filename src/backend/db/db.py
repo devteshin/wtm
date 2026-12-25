@@ -2470,14 +2470,14 @@ async def select_receipt_journal(
         sub_conditions.append("dd.doc_date < %(date_to)s")
     sub_where = " AND ".join(sub_conditions)
 
-    joins = """
+    joins = f"""
         FROM arrival_doc AS d
         LEFT JOIN (
             SELECT a.doc_id, a.material,
                 SUM(a.gross_weight) AS gross_weight,
                 SUM(a.net_weight)   AS net_weight
             FROM arrival AS a
-            INNER JOIN arrival_doc AS d ON d.id = a.doc_id
+            INNER JOIN arrival_doc AS dd ON dd.id = a.doc_id
             WHERE {sub_where}
             GROUP BY a.doc_id, a.material
         ) g ON g.doc_id = d.id
