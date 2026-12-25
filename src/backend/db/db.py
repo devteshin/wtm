@@ -2513,10 +2513,10 @@ async def select_receipt_journal(
         LIMIT %(page_size)s OFFSET %(offset)s
     """
     async with conn.cursor() as cur:
-        cur.execute(data_sql, params)
+        await cur.execute(data_sql, params)
         print(cur._executed)
         items = await cur.fetchall()
-        cur.execute(count_sql, params)
+        await cur.execute(count_sql, params)
         print(cur._executed)
         total = await cur.fetchone()["total"]
 
