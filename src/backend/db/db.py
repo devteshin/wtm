@@ -2490,7 +2490,7 @@ async def select_receipt_journal(
             o.name          AS operation_name,
             st.name         AS stock_name,
             g.material      AS material_id,
-            m.name          AS material_name,
+            m.material          AS material_name,
             g.gross_weight,
             g.net_weight
         FROM arrival_doc AS d
