@@ -2484,7 +2484,7 @@ async def select_receipt_journal(
             d.id            AS doc_id,
             d.doc_number,
             d.doc_date,
-            d.arrival_doc_type,
+            d.arrival_doc_type  AS doc_type,
             c.name          AS supplier_name,
             sf.name         AS stock_from_name,
             o.name          AS operation_name,

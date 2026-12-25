@@ -93,9 +93,8 @@ async function fetchRealPage(query: JournalQuery): Promise<JournalPage<ReceiptJo
     page_size: query.pageSize,
   });
 
-  return {
-    total: res.total,
-    items: res.items.map((d) => ({
+  console.log('raw:', res.total, res.items?.length);
+  const items = res.items.map((d) => ({
       docId: d.doc_id,
       docNumber: d.doc_number,
       docDate: d.doc_date,
@@ -108,8 +107,9 @@ async function fetchRealPage(query: JournalQuery): Promise<JournalPage<ReceiptJo
       materialName: d.material_name,
       gross: d.gross_weight,
       net: d.net_weight,
-    })),
-  };
+  }));
+  console.log('mapped:', items.length, items[0]);
+  return { total: res.total, items };
 }
 
 export const receiptJournals: Record<ReceiptKind, JournalKind<ReceiptJournalRow>> = {

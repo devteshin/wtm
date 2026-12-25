@@ -137,7 +137,7 @@ function createDoc(next: ReceiptKind = kind.value) {
       </el-select>
 
       <el-date-picker
-        v-model="dateRange"
+        :model-value="dateRange"
         type="daterange"
         value-format="YYYY-MM-DD"
         range-separator="—"
