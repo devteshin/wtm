@@ -59,12 +59,12 @@ export const emptyRow = (): ReceiptRow => ({
   gross: null, net: null, tareKind: null, nextOperationFlag: false,
 });
 
-const meta = useReceiptMetaStore();
+const getMeta = () => useReceiptMetaStore();
 
 export const nameOf = (key: MetaKey, id: number | null | undefined): string =>
   !id   // null | undefined | 0 — реквизит не задан
     ? ''
-    : meta.options(key).find((o) => o.id === id)?.name ?? `#${id}`;
+    : getMeta().options(key).find((o) => o.id === id)?.name ?? `#${id}`;
 
 
 /**
@@ -72,7 +72,7 @@ export const nameOf = (key: MetaKey, id: number | null | undefined): string =>
  * Падает сразу при инициализации модуля, а не в рантайме при открытии селекта.
  */
 const assertKeys = (fields: HeaderFieldDef[]): HeaderFieldDef[] => {
-  const known = new Set<string>(meta.keys());
+  const known = new Set<string>(getMeta().keys());
   if (!known.size) return fields;   // мета ещё не загружена — проверим после load()
   for (const f of fields) {
     if (f.type === 'select' && f.meta && !known.has(f.meta)) {
@@ -121,7 +121,7 @@ export const baseColumns: DocColDef<ReceiptRow>[] = [
     cellEditor: 'SelectEditor',
     cellEditorPopup: true,
     cellEditorPopupPosition: 'under',
-    cellEditorParams: () => ({ options: meta.options('materials') }),
+    cellEditorParams: () => ({ options: getMeta().options('materials') }),
     valueFormatter: (p) => nameOf('materials', (p as { value: number | null }).value),
   },
   {
@@ -129,7 +129,7 @@ export const baseColumns: DocColDef<ReceiptRow>[] = [
     cellEditor: 'MultiSelectEditor',
     cellEditorPopup: true,
     cellEditorPopupPosition: 'under',
-    cellEditorParams: () => ({ options: meta.options('materialKinds') }),
+    cellEditorParams: () => ({ options: getMeta().options('materialKinds') }),
     valueFormatter: (p) => {
       const ids = (p as { value: unknown }).value;
       if (!Array.isArray(ids)) return String(ids ?? ''); // pinned-строка итогов
@@ -141,7 +141,7 @@ export const baseColumns: DocColDef<ReceiptRow>[] = [
     cellEditor: 'SelectEditor',
     cellEditorPopup: true,
     cellEditorPopupPosition: 'under',
-    cellEditorParams: () => ({ options: meta.options('materialGroups') }),
+    cellEditorParams: () => ({ options: getMeta().options('materialGroups') }),
     valueFormatter: (p) => nameOf('materialGroups', (p as { value: number | null }).value),
   },
   {
@@ -168,7 +168,7 @@ export const baseColumns: DocColDef<ReceiptRow>[] = [
     cellEditor: 'SelectEditor',
     cellEditorPopup: true,
     cellEditorPopupPosition: 'under',
-    cellEditorParams: () => ({ options: meta.options('tareKinds') }),
+    cellEditorParams: () => ({ options: getMeta().options('tareKinds') }),
     valueFormatter: (p) => nameOf('tareKinds', (p as { value: number | null }).value),
   },
 ];

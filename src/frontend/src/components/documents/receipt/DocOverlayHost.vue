@@ -1,6 +1,7 @@
 <!-- src/components/documents/receipt/DocOverlayHost.vue -->
 <template>
   <div v-if="ov.open" class="doc-overlay">
+     {{ console.log('[overlay] open', ov.state) }}
     <ReceiptDoc
       :key="overlayKey"
       :kind="ov.kind!"
@@ -17,6 +18,7 @@ import { useReceiptDocOverlay } from '@/stores/receiptDocOverlay';
 import ReceiptDoc from '@/components/documents/receipt/ReceiptDoc.vue';
 import { useRouter } from 'vue-router';
 import type { ReceiptKind } from '@/components/documents/journal/journal.types.js';
+
 
 const ov = useReceiptDocOverlay();
 const router = useRouter();

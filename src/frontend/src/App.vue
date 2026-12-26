@@ -14,6 +14,8 @@
 import HeaderApp from "@/components/HeaderApp.vue";
 import useApplicationStore from "@/store";
 import { storeToRefs} from "pinia";
+import DocOverlayHost from '@/components/documents/receipt/DocOverlayHost.vue';
+
 const { isAuth } = storeToRefs(useApplicationStore());
 </script>
 <style lang="scss">

@@ -93,7 +93,6 @@ async function fetchRealPage(query: JournalQuery): Promise<JournalPage<ReceiptJo
     page_size: query.pageSize,
   });
 
-  console.log('raw:', res.total, res.items?.length);
   const items = res.items.map((d) => ({
       docId: d.doc_id,
       docNumber: d.doc_number,
@@ -108,7 +107,6 @@ async function fetchRealPage(query: JournalQuery): Promise<JournalPage<ReceiptJo
       gross: d.gross_weight,
       net: d.net_weight,
   }));
-  console.log('mapped:', items.length, items[0]);
   return { total: res.total, items };
 }
 
