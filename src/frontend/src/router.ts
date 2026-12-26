@@ -142,22 +142,6 @@ const routes: Array<RouteRecordRaw> = [
         name: "receipt-journal",
         component: () => import("@/components/documents/journal/DocumentJournalPage.vue"),
     },
-    {
-        path: "/receipts/doc/:kind(supplier|production)/new",
-        name: "receipt-doc-new",
-        component: () => import("@/components/documents/receipt/ReceiptDoc.vue"),
-    },
-    {
-        path: "/receipts/doc/:kind(supplier|production)/:docId(\\d+)",
-        name: "receipt-doc",
-        component: () => import("@/components/documents/receipt/ReceiptDoc.vue"),
-    },
-    // старый тестовый маршрут оставляем, пока не проверим новые
-    {
-        path: '/test_receipt',
-        component: () => import('@/components/documents/receipt/ReceiptDoc.vue'),
-    },
-
     
     {
     path: "/:pathMatch(.*)*",

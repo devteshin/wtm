@@ -39,6 +39,7 @@
         <DocHeaderForm v-model="doc" :fields="fields">
           <template #actions>
             <div class="form-actions">
+              <el-button @click="onBackToJournal">К журналу</el-button>
               <el-button @click="onOpen">Открыть</el-button>
               <el-button type="primary" :loading="saving" @click="onSave">Сохранить</el-button>
               <el-button @click="onClear">Очистить</el-button>
@@ -92,7 +93,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, watch, nextTick, onMounted } from 'vue';
+import { ref, computed, watch, nextTick, onMounted, onBeforeUnmount } from 'vue';
 import { ElMessage, ElMessageBox } from 'element-plus';
 import type { CellValueChangedEvent } from 'ag-grid-community';
 import DocGrid from '@/components/doc-grid/DocGrid.vue';
@@ -115,31 +116,41 @@ import { docToState, stateToPayload } from './receipt.mapping';
 import useApplicationStore from '@/store';
 import { ApiRequestError } from "@/api";
 import type { ReceiptKind } from '@/components/documents/journal/journal.types.js';
-import { useRoute, useRouter } from 'vue-router';
 
 const meta = useReceiptMetaStore();
 const appStore = useApplicationStore();
 const api = appStore.api;
 
 const props = defineProps<{
-  presetDocType?: ReceiptDocType;  // предустановленный тип (режим оператора)
-  lockType?: boolean;              // тип нельзя переключать
-  presetWarehouseId?: number;      // склад передан снаружи — read-only
-  presetOperationId?: number;      // операция передана снаружи — read-only
+  kind: ReceiptKind;
+  docId: number | null;    // null = новый документ
+  lockType?: boolean;
+  presetWarehouseId?: number;
+  presetOperationId?: number;
 }>();
 
-const route = useRoute();
-const router = useRouter();
+const emit = defineEmits<{
+  (e: 'closed', targetKind?: ReceiptKind): void;
+  (e: 'saved', kind: ReceiptKind): void;
+}>();
 
 const kindToType: Record<ReceiptKind, ReceiptDocType> = {
   supplier: DOC_TYPE_SUPPLIER,
   production: DOC_TYPE_PRODUCTION,
 };
 
+const kindOfType: Record<ReceiptDocType, ReceiptKind> = {
+  [DOC_TYPE_SUPPLIER]: 'supplier',
+  [DOC_TYPE_PRODUCTION]: 'production',
+};
+
+
+const docType = kindToType[props.kind];   // константа, kind фиксирован ремоунтом
+
 const useNextOpFlag = ref(false);
 
 const doc = ref<ReceiptDocData>({
-  ...createDoc(props.presetDocType ?? DOC_TYPE_SUPPLIER),
+  ...createDoc(docType),
   warehouseId: props.presetWarehouseId ?? null,
   operationId: props.presetOperationId ?? null,
 });
@@ -150,41 +161,6 @@ const fields = computed(() => headerFields(doc.value, {
   onCreateOperation: (name) => runCreate('operation', name, () => {}),
 }));
 const cols = computed(() => columns(doc.value.docType));
-
-function isReceiptRoute(): boolean {
-  return route.name === 'receipt-doc' || route.name === 'receipt-doc-new';
-}
-
-async function applyRoute(): Promise<void> {
-  if (!isReceiptRoute()) return; // ушли со страницы или старый props-режим
-
-  if (route.name === 'receipt-doc') {
-    const docId = Number(route.params.docId);
-    if (doc.value.id === docId) return; // этот документ уже открыт
-    await loadById(docId);
-    return;
-  }
-
-  // /new: если вид сменился — новый пустой документ нужного типа;
-  // если вид тот же и документ ещё не сохранён — ничего не трогаем
-  const kind: ReceiptKind = route.params.kind === 'production' ? 'production' : 'supplier';
-  const type = kindToType[kind];
-  if (doc.value.id == null && doc.value.docType === type) return;
-  startNewDoc(type);
-}
-
-
-onMounted(async () => {
-  await meta.load();
-  if (!meta.ready) return;
-  await applyRoute();
-});
-
-watch(() => route.fullPath, () => {
-  if (!meta.ready) return;          // первичный монтированный applyRoute ещё не дошёл
-  void applyRoute();
-});
-
 
 provide(DOC_OPTIONS, (key) => meta.options(key as MetaKey));
 
@@ -451,15 +427,20 @@ const onOpen = async (): Promise<void> => {
   opening.value = true;
   try {
     const res = await api.fetchReceiptDoc({ doc_number: docNumber });
-    if (!res.docs.length) {
+
+    const expected = kindToType[props.kind];
+    const matched = res.docs.filter(d => d.doc_type === expected);
+    if (!matched.length) {
       ElMessage.warning('Документ не найден');
       return;
     }
-    if (res.docs.length === 1) {
-      applyDoc(res.docs[0]);
+    if (matched.length === 1) {
+      if (!(await confirmDiscard())) return;
+      applyDoc(matched[0]);
       return;
     }
-    pickDocs.value = res.docs; // несколько — диалог подбора
+    pickDocs.value = matched;
+    
   } catch (e) {
     ElMessage.error(e instanceof Error ? e.message : 'Ошибка загрузки документа');
   } finally {
@@ -469,6 +450,11 @@ const onOpen = async (): Promise<void> => {
 };
 
 function applyDoc(d: frontend.IReceiptDoc): void {
+  const expected = kindToType[props.kind];
+  if (d.doc_type !== expected) {        
+    ElMessage.warning('Документ другого вида — откройте его в соответствующем журнале');
+    return;
+  }
   const { header, rows: loadedRows } = docToState(d);
   applyingDoc = true;
   doc.value = header;
@@ -476,7 +462,7 @@ function applyDoc(d: frontend.IReceiptDoc): void {
   gridRef.value?.appendRows(loadedRows);
   pickDocs.value = null;
   useNextOpFlag.value = loadedRows.some((r) => r.nextOperationFlag);
-  void nextTick(() => { applyingDoc = false; });
+  void nextTick(() => { applyingDoc = false; markSaved(); });
 }
 
 const pickOpen = computed({
@@ -502,6 +488,7 @@ async function loadById(docId: number): Promise<void> {
 
 async function onPickRow(d: frontend.IReceiptDoc): Promise<void> {
   if (opening.value) return;
+  if (!(await confirmDiscard())) return;
   pickOpen.value = false;
   await loadById(d.id);
 }
@@ -519,15 +506,11 @@ const onSave = async (): Promise<void> => {
   try {
     const res = await api.saveReceiptDoc(stateToPayload(doc.value, rows.value, nameOf));
     doc.value = { ...doc.value, id: res.doc_id };
+    markSaved();
+    emit('saved', kindOfType[doc.value.docType]);
     rangesCache.clear();
     occupiedRanges.value = null;
     ElMessage.success('Документ сохранён'); 
-    if (route.name === 'receipt-doc-new') {
-      void router.replace({
-        name: 'receipt-doc',
-        params: { kind: route.params.kind, docId: res.doc_id },
-      });
-    }     
   } catch (e) {
     ElMessage.error(e instanceof Error ? e.message : 'Ошибка сохранения документа');
   } finally {
@@ -544,10 +527,11 @@ function startNewDoc(type: ReceiptDocType): void {
     operationId: props.presetOperationId ?? null,
   };
   useNextOpFlag.value = false;
-  void nextTick(() => { applyingDoc = false; });
+  void nextTick(() => { applyingDoc = false; markSaved(); });
 }
 
-const onClear = (): void => {
+const onClear = async (): Promise<void> => {
+  if (!(await confirmDiscard())) return;
   startNewDoc(doc.value.docType); // очищаем с сохранением текущего типа — как было
 };
 
@@ -620,6 +604,83 @@ const fillDrawerSize = computed(() =>
     ? '270px'
     : '225px'
 );
+
+// ---------- защита несохранённых правок ----------
+function buildSnapshot(): string {
+  return JSON.stringify({ doc: doc.value, rows: rows.value });
+}
+
+let savedSnapshot = buildSnapshot();
+let savedDocType: ReceiptDocType = docType;   // тип в момент последнего markSaved
+
+const isDirty = computed(() => buildSnapshot() !== savedSnapshot);
+
+function markSaved(): void {
+  savedSnapshot = buildSnapshot();
+  savedDocType = doc.value.docType;
+}
+
+async function confirmDiscard(): Promise<boolean> {
+  if (!isDirty.value) return true;
+  try {
+    await ElMessageBox.confirm(
+      'В документе есть несохранённые изменения. Продолжить без сохранения?',
+      'Несохранённые изменения',
+      { confirmButtonText: 'Продолжить', cancelButtonText: 'Остаться', type: 'warning' },
+    );
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+const beforeUnload = (e: BeforeUnloadEvent): void => {
+  if (isDirty.value) {
+    e.preventDefault();
+    e.returnValue = '';
+  }
+};
+
+onMounted(async () => {
+  window.addEventListener('beforeunload', beforeUnload);
+
+  await meta.load();
+  if (!meta.ready) {
+    ElMessage.error(meta.error ?? 'Справочники не загружены — документ открыть нельзя');
+    return;
+  }
+  if (props.docId != null) {
+    await loadById(props.docId);
+  } else {
+    startNewDoc(docType);
+  }
+  markSaved();
+});
+
+onBeforeUnmount(() => window.removeEventListener('beforeunload', beforeUnload));
+const onBackToJournal = async (): Promise<void> => {
+  if (!(await confirmDiscard())) return;
+
+  const docKind = kindOfType[savedDocType];
+  if (doc.value.id != null && docKind !== props.kind) {
+    try {
+      await ElMessageBox.confirm(
+        'Документ относится к другому виду приёмки. Открыть журнал этого вида?',
+        'Вид документа изменён',
+        {
+          confirmButtonText: 'Открыть нужный журнал',
+          cancelButtonText: 'Остаться здесь',
+          type: 'info',
+        },
+      );
+      emit('closed', docKind);     // хост закроет оверлей и переключит журнал
+    } catch {
+      emit('closed');              // пользователь выбрал исходный журнал
+    }
+    return;
+  }
+  emit('closed');
+};
 
 
 </script>

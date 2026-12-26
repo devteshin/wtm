@@ -1,13 +1,12 @@
 <template>
   <el-container class="app-shell">
-    <el-header v-if="isAuth">
-      <HeaderApp />
-    </el-header>
-    <el-main>
-      <router-view v-slot="{ Component }">
-        <component :is="Component" />
-      </router-view>
-    </el-main>
+    <el-header v-if="isAuth"><HeaderApp /></el-header>
+    <div class="workspace">
+      <el-main>
+        <router-view v-slot="{ Component }"><component :is="Component" /></router-view>
+      </el-main>
+      <DocOverlayHost />
+    </div>
   </el-container>
 </template>
 
@@ -21,4 +20,15 @@ const { isAuth } = storeToRefs(useApplicationStore());
 @import "element-plus/dist/index.css";
 @import "@/styles.css";
 @import "@/assets/theme.css";
+
+.workspace {
+  position: relative;      /* якорь для оверлея */
+  flex: 1 1 auto;          /* забирает роль el-main в цепочке */
+  min-height: 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+
 </style>

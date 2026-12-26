@@ -6,7 +6,17 @@ import { ElMessage } from 'element-plus'
 import JournalGrid from '@/components/doc-grid/JournalGrid.vue'
 import { receiptJournals, type ReceiptJournalRow } from '../receipt/receipt.journal'
 import type { JournalQuery, ReceiptKind } from './journal.types'
+import { useReceiptDocOverlay } from '@/stores/receiptDocOverlay'
 
+const ov = useReceiptDocOverlay()
+
+function openDoc(row: ReceiptJournalRow) {
+  ov.openDoc(kind.value, row.docId)
+}
+
+function createDoc() {
+  ov.openNew(kind.value)
+}
 
 const route = useRoute()
 const router = useRouter()
@@ -110,16 +120,18 @@ watch(
   { immediate: true },
 )
 
-function openDoc(row: ReceiptJournalRow) {
-  void router.push({
-    name: 'receipt-doc',
-    params: { kind: kind.value, docId: row.docId },
-  })
-}
+/** журнал под оверлеем: перечитать данные, если документ сохраняли */
+watch(
+  () => ov.open,
+  (o, was) => {
+    if (was && !o) {
+      if (ov.savedKind === kind.value) void load()
+      ov.resetSaved()
+    }
+  },
+)
 
-function createDoc(next: ReceiptKind = kind.value) {
-  void router.push({ name: 'receipt-doc-new', params: { kind: next } })
-}
+
 </script>
 
 <template>
@@ -163,26 +175,8 @@ function createDoc(next: ReceiptKind = kind.value) {
           <el-button @click="applySearch">Найти</el-button>
         </template>
       </el-input>
+      <el-button type="primary" @click="createDoc">Создать</el-button>
 
-      <el-dropdown
-        split-button
-        type="primary"
-        @click="createDoc()"
-        @command="createDoc"
-      >
-        Создать
-        <template #dropdown>
-          <el-dropdown-menu>
-            <el-dropdown-item
-              v-for="item in Object.values(receiptJournals)"
-              :key="item.kind"
-              :command="item.kind"
-            >
-              {{ item.createLabel }}
-            </el-dropdown-item>
-          </el-dropdown-menu>
-        </template>
-      </el-dropdown>
     </div>
 
     <div class="journal-body">
@@ -219,7 +213,7 @@ function createDoc(next: ReceiptKind = kind.value) {
 .journal-toolbar {
   display: flex;
   flex-wrap: wrap;
-  align-items: center;   /* ← добавить */
+  align-items: center; 
   gap: 8px;
 }
 
