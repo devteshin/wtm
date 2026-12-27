@@ -1,6 +1,6 @@
 <!-- src/documents/receipt/fill/SeriesFillPanel.vue -->
 <script setup lang="ts">
-import { ref, computed, watch } from 'vue';
+import { ref, computed, watch, onMounted } from 'vue';
 import { useReceiptMetaStore } from '@/storeReceiptMeta';
 import {
   type SeriesFillPayload, type NumRange,
@@ -41,6 +41,7 @@ const emit = defineEmits<{
   (e: 'fill', payload: SeriesFillPayload): void;
   (e: 'use-all-materials'): void;
   (e: 'material-picked', materialId: number | null): void;
+  (e: 'refresh-occupied'): void;   // панель (пере)открылась — нужны свежие занятые
 }>();
 
 const meta = useReceiptMetaStore();
@@ -75,6 +76,8 @@ const suggestion = computed(() => {
   if (!fr || !fr.length) return null;
   return fr.find((r) => r.to >= form.value.startNumber)?.from ?? fr[0].from;
 });
+
+onMounted(() => emit('refresh-occupied'));
 
 // диапазоны пришли — если старт попал в занятое, тихо уводим на первый свободный
 watch(() => props.occupiedRanges, (ranges) => {
@@ -187,7 +190,6 @@ const onSubmit = (): void => {
 </template>
 
 <style scoped>
-.all-materials { margin-left: 8px; }
 .free-block { margin: 4px 0 8px; font-size: 13px; }
 .free-label { color: var(--el-text-color-secondary); margin-right: 6px; }
 .free-tag { margin-right: 6px; font-size: 13px;}

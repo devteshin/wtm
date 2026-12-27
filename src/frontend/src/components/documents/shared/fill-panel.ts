@@ -1,4 +1,6 @@
 // src/components/documents/shared/fill-panel.ts
+export const MAX_TARE_NUM = 1_000_000;
+
 export interface NumRange { from: number; to: number }
 
 export interface SeriesFillPayload {
@@ -31,4 +33,35 @@ export function rangesIntersect(occupied: NumRange[], from: number, to: number):
   return occupied.filter((r) => from <= r.to && to >= r.from);
 }
 
-export const MAX_TARE_NUM = 1_000_000;
+/** слить пересекающиеся/смежные диапазоны в непересекающиеся отсортированные */
+export function mergeRanges(rs: NumRange[]): NumRange[] {
+  const sorted = [...rs].sort((a, b) => a.from - b.from);
+  const out: NumRange[] = [];
+  for (const r of sorted) {
+    const last = out[out.length - 1];
+    if (last && r.from <= last.to + 1) last.to = Math.max(last.to, r.to);
+    else out.push({ ...r });
+  }
+  return out;
+}
+
+/** занятые номера одного материала из строк документа (даже несохранённого) */
+export function rangesFromRows(
+  rows: { material: number | null; tareNum: number | null }[],
+  materialId: number,
+): NumRange[] {
+  const nums = rows
+    .filter((r) => r.material === materialId && r.tareNum != null)
+    .map((r) => r.tareNum as number)
+    .sort((a, b) => a - b);
+  const out: NumRange[] = [];
+  for (const n of nums) {
+    const last = out[out.length - 1];
+    if (last && n === last.to) continue;        // дубликат номера в строках
+    if (last && n === last.to + 1) last.to = n; // продолжение диапазона
+    else out.push({ from: n, to: n });
+  }
+  return out;
+}
+
+

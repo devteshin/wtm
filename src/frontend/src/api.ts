@@ -434,14 +434,11 @@ class ClientAPI {
         return body;
     }
 
-    async fetchDNMDocNumber(operationID: number) {
-        this.checkToken();
-        const response = await fetch(`${BASE_URL}/${DNM}/${operationID}`, { headers: this.requestHeaders() });
-        if (response.status === 403) {
-            window.localStorage.removeItem("token");
-            location.href = "/login";
-        }
-        const body = await response.json();
+
+    async fetchDNMDocNumber(operationId: number): Promise<string> {
+        const body = await this.request<string>(
+            `${BASE_URL}/${DNM}/${operationId}`,
+        );
         return body;
     }
 

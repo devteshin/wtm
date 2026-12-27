@@ -102,6 +102,7 @@ async function askCustomCount(): Promise<void> {
       :with-header="true"
       title="Заполнение таблицы"
       append-to-body
+      destroy-on-close
     >
       <slot name="fill-panel" :close="() => (fillVisible = false)" />
     </el-drawer>

@@ -145,12 +145,12 @@ const handleCloseDrawer = (done: (flag?: boolean) => void) => {
 };
 
 /** Обработчик нажатия строки таблицы — переход на операцию */
-//const handleRowClick = (row: frontend.IOperationsList) => {
-//  router.push(`/stock/${props.stockID}/operation/${row.id}`);
-//};
-
-
 const handleRowClick = (row: frontend.IOperationsList) => {
+  router.push(`/stock/${props.stockID}/operation/${row.id}`);
+};
+
+
+/* const handleRowClick = (row: frontend.IOperationsList) => {
   void router.push({
     name: 'receipt-journal',
     params: { kind: 'production' },
@@ -160,7 +160,7 @@ const handleRowClick = (row: frontend.IOperationsList) => {
     },
   });
 };
-
+ */
 
 onMounted(async () => {
   await fetchOperations();

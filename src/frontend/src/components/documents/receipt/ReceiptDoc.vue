@@ -23,6 +23,7 @@
               @fill="onFillSeries($event); close()"
               @use-all-materials="useAllMaterials = true"
               @material-picked="onMaterialPicked"
+              @refresh-occupied="refreshOccupied"
             />
           </template>
 
@@ -108,6 +109,8 @@ import {
 import type { DocGridApi, CreateOptionContext, CreateOptionFn } from '@/components/doc-grid/types';
 import {
   type SeriesFillPayload, type NumRange,
+  mergeRanges,
+  rangesFromRows,
 } from '@/components/documents/shared/fill-panel';
 import { provide } from 'vue';
 import { DOC_OPTIONS } from '@/components/doc/options';
@@ -509,8 +512,8 @@ const onSave = async (): Promise<void> => {
     doc.value = { ...doc.value, id: res.doc_id };
     markSaved();
     emit('saved', kindOfType[doc.value.docType]);
-    rangesCache.clear();
-    occupiedRanges.value = null;
+    occupiedServer.value = null;
+    lastMaterialId.value = null;
     ElMessage.success('Документ сохранён'); 
   } catch (e) {
     ElMessage.error(e instanceof Error ? e.message : 'Ошибка сохранения документа');
@@ -518,6 +521,26 @@ const onSave = async (): Promise<void> => {
     saving.value = false;
   }
 };
+
+// --- номер документа по формату операции ---
+const docNumLoading = ref(false);
+
+async function applyDocNumberByFormat(): Promise<void> {
+  const opId = props.presetOperationId;
+  if (opId == null) return;           // не операторский режим — номер вводят руками
+  if (doc.value.id != null) return;   // существующий документ — номер уже есть
+  docNumLoading.value = true;
+  try {
+    const num = await api.fetchDNMDocNumber(opId);
+    // пока летел запрос, номер мог появиться (не перезатираем пользовательский ввод)
+    if (!doc.value.docNum.trim()) doc.value.docNum = num;
+  } catch (e) {
+    // формат — удобство, а не блокер: не показываем error, номер можно ввести руками
+    console.warn('Не удалось получить номер по формату:', e);
+  } finally {
+    docNumLoading.value = false;
+  }
+}
 
 function startNewDoc(type: ReceiptDocType): void {
   applyingDoc = true;
@@ -529,6 +552,7 @@ function startNewDoc(type: ReceiptDocType): void {
   };
   useNextOpFlag.value = false;
   void nextTick(() => { applyingDoc = false; markSaved(); });
+  void applyDocNumberByFormat();   // новый документ в операторском режиме — номер по формату
 }
 
 const onClear = async (): Promise<void> => {
@@ -582,22 +606,39 @@ const fillMaterialOptions = computed(() =>
     : opMaterials.value);
 
 // --- занятые номера тары ---
-const occupiedRanges = ref<NumRange[] | null>(null);
-const rangesCache = new Map<number, NumRange[]>();   // кэш на сессию
+// серверные занятые + строки текущего (несохранённого) документа — мержится на лету
+const occupiedServer = ref<NumRange[] | null>(null);
+const lastMaterialId = ref<number | null>(null);
+let loadOccupiedSeq = 0;   // защита от гонки: ответ чужого материала не перезатирает
+
+const occupiedRanges = computed<NumRange[] | null>(() => {
+  if (lastMaterialId.value == null || occupiedServer.value == null) return null;
+  return mergeRanges([
+    ...occupiedServer.value,
+    ...rangesFromRows(rows.value, lastMaterialId.value),
+  ]);
+});
 
 const onMaterialPicked = async (materialId: number | null): Promise<void> => {
-  if (materialId == null) { occupiedRanges.value = null; return; }
-  const cached = rangesCache.get(materialId);
-  if (cached) { occupiedRanges.value = cached; return; }
-  occupiedRanges.value = null;   // на время загрузки блок скрыт
+  lastMaterialId.value = materialId;
+  if (materialId == null) { occupiedServer.value = null; return; }
+  occupiedServer.value = null;   // на время загрузки блок скрыт
+  const seq = ++loadOccupiedSeq;
   try {
     const res = await api.fetchTareNumberRanges({ material_id: materialId });
-    rangesCache.set(materialId, res.ranges);
-    occupiedRanges.value = res.ranges;
+    if (seq === loadOccupiedSeq) occupiedServer.value = res.ranges;
   } catch {
-    occupiedRanges.value = null;   // нет данных — подсказки просто нет
+    if (seq === loadOccupiedSeq) occupiedServer.value = null;
   }
 };
+
+/** мастер (пере)открылся — всегда берём свежие занятые с сервера */
+function refreshOccupied(): void {
+  const id = lastMaterialId.value;
+  if (id == null) return;
+  occupiedServer.value = null;
+  void onMaterialPicked(id);
+}
 
 // --- размер дровера для заполнения в зависимости от того указана операция или нет ---
 const fillDrawerSize = computed(() =>
