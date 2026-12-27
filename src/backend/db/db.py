@@ -2424,11 +2424,11 @@ def build_journal_filters(
         params["date_to"] = date_to + datetime.timedelta(days=1)
 
     if stock_id is not None:
-        conditions.append("d.stock_id = %(stock)s")
+        conditions.append("d.stock = %(stock_id)s")
         params["stock_id"] = stock_id
 
     if operation_id is not None:
-        conditions.append("d.operation_id = %(operation_id)s")
+        conditions.append("d.operation = %(operation_id)s")
         params["operation_id"] = operation_id
 
     search_clean = (search or "").strip()
@@ -2460,8 +2460,8 @@ def build_page_params(page: int, page_size: int) -> dict[str, int]:
 async def select_receipt_journal(
     conn,
     doc_type: int,
-    date_from: str | None = None,
-    date_to: str | None = None,
+    date_from: datetime.date | None = None,
+    date_to: datetime.date | None = None,
     search: str | None = None,
     page: int = 1,
     page_size: int = DEFAULT_PAGE_SIZE,
