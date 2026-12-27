@@ -11,12 +11,16 @@ export interface JournalRowBase {
 }
 
 export interface JournalQuery {
-  kind: ReceiptKind
-  dateFrom?: string
-  dateTo?: string
-  search?: string
-  page: number
-  pageSize: number
+  kind: ReceiptKind;
+  page: number;
+  pageSize: number;
+  search?: string;
+  dateFrom?: string;
+  dateTo?: string;
+  /** фильтр по складу-получателю; отсутствует — без фильтра */
+  warehouseId?: number;
+  /** фильтр по операции (операторский режим); отсутствует — без фильтра */
+  operationId?: number;
 }
 
 export interface JournalPage<T extends JournalRowBase> {

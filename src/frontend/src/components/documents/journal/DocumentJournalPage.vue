@@ -7,15 +7,19 @@ import JournalGrid from '@/components/doc-grid/JournalGrid.vue'
 import { receiptJournals, type ReceiptJournalRow } from '../receipt/receipt.journal'
 import type { JournalQuery, ReceiptKind } from './journal.types'
 import { useReceiptDocOverlay } from '@/stores/receiptDocOverlay'
+import { useReceiptMetaStore } from '@/storeReceiptMeta'
+import type { OverlayPresets } from '@/stores/receiptDocOverlay';
 
 const ov = useReceiptDocOverlay()
+const meta = useReceiptMetaStore()
+void meta.load()   // идемпотентно: если уже загружена, вернётся сразу
 
 function openDoc(row: ReceiptJournalRow) {
-  ov.openDoc(kind.value, row.docId)
+  ov.openDoc(kind.value, row.docId, operatorPresets.value)
 }
 
 function createDoc() {
-  ov.openNew(kind.value)
+  ov.openNew(kind.value, operatorPresets.value)
 }
 
 const route = useRoute()
@@ -26,12 +30,51 @@ const total = ref(0)
 const loading = ref(false)
 let requestId = 0
 
-const kind = computed<ReceiptKind>(() =>
-  route.params.kind === 'production' ? 'production' : 'supplier',
-)
-const journal = computed(() => receiptJournals[kind.value])
+// --- параметры из URL ---
+const operatorOpId = computed<number | null>(() => {
+  const v = Number(route.query.op)
+  return Number.isInteger(v) && v > 0 ? v : null
+})
 
+const whIdFromQuery = computed<number | null>(() => {
+  const v = Number(route.query.wh)
+  return Number.isInteger(v) && v > 0 ? v : null
+})
+
+const operatorWhId = whIdFromQuery      // контекст оператора
+const warehouseId = whIdFromQuery       // фильтр склада-получателя
+
+const isOperatorMode = computed(() => operatorOpId.value != null && operatorWhId.value != null)
+
+const kind = computed<ReceiptKind>(() =>
+  isOperatorMode.value
+    ? 'production'
+    : route.params.kind === 'production' ? 'production' : 'supplier',
+)
+
+const operatorPresets = computed<OverlayPresets | undefined>(() => {
+  if (operatorOpId.value == null || operatorWhId.value == null) return undefined;
+  return {
+    presetOperationId: operatorOpId.value,
+    presetWarehouseId: operatorWhId.value,
+    lockType: true,
+  };
+})
+
+// --- имена для тулбара (читают мету, объявляются после id) ---
+const whName = computed(() =>
+  meta.options('warehouses').find((w) => w.id === operatorWhId.value)?.name ?? `#${operatorWhId.value}`,
+)
+const operationName = computed(() =>
+  meta.options('operations').find((o) => o.id === operatorOpId.value)?.name ?? `#${operatorOpId.value}`,
+)
+
+// --- журнал ---
+const journal = computed(() => receiptJournals[kind.value])
 const searchPlaceholder = computed(() => journal.value.searchPlaceholder)
+
+
+const opId = operatorPresets.value ? operatorOpId.value : null;
 
 const page = computed(() => Math.max(1, Number(route.query.page) || 1))
 const pageSize = 100
@@ -87,6 +130,8 @@ async function load() {
     search: search.value || undefined,
     dateFrom: dateFrom.value || undefined,
     dateTo: dateTo.value || undefined,
+    warehouseId: warehouseId.value ?? undefined,          // склад-получатель
+    operationId: opId ?? undefined,         // только в операторском режиме    
   }
 
   try {
@@ -138,6 +183,7 @@ watch(
   <div class="journal-page">
     <div class="journal-toolbar">
       <el-select
+        v-if="!isOperatorMode"
         :model-value="kind"
         class="kind-select"
         @update:model-value="setKind"
@@ -149,6 +195,22 @@ watch(
           :label="item.title"
         />
       </el-select>
+
+      <el-select
+        v-if="!isOperatorMode"
+        :model-value="warehouseId"
+        clearable
+        placeholder="Все склады"
+        class="wh-select"
+        @update:model-value="(v: number | null) => updateQuery({ wh: v ? String(v) : undefined, page: undefined })"
+      >
+        <el-option v-for="w in meta.options('warehouses')" :key="w.id" :value="w.id" :label="w.name" />
+      </el-select>
+
+      <template v-if="isOperatorMode">
+        <el-input :model-value="`Операция: ${operationName}`" disabled class="kind-select" />
+        <el-input :model-value="`Склад: ${whName}`" disabled class="wh-select" />
+      </template>
 
       <div class="date-range-wrap">
         <el-date-picker
@@ -176,6 +238,7 @@ watch(
         </template>
       </el-input>
       <el-button type="primary" @click="createDoc">Создать</el-button>
+
 
     </div>
 
@@ -220,6 +283,8 @@ watch(
 .kind-select {
   width: 240px;
 }
+
+.wh-select { width: 200px; }
 
 .journal-search {
   flex: 1;

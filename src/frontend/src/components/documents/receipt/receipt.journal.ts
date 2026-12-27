@@ -91,6 +91,8 @@ async function fetchRealPage(query: JournalQuery): Promise<JournalPage<ReceiptJo
     search: query.search,
     page: query.page,
     page_size: query.pageSize,
+    stock_id: query.warehouseId,
+    operation_id: query.operationId,
   });
 
   const items = res.items.map((d) => ({

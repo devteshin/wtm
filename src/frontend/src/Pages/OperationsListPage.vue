@@ -1,3 +1,5 @@
+//src/Pages/OperationListPage.vue
+
 <template>
   <el-container v-if="store.isAuth" class="operations-layout">
     <!-- Левая панель: % -->
@@ -143,9 +145,22 @@ const handleCloseDrawer = (done: (flag?: boolean) => void) => {
 };
 
 /** Обработчик нажатия строки таблицы — переход на операцию */
+//const handleRowClick = (row: frontend.IOperationsList) => {
+//  router.push(`/stock/${props.stockID}/operation/${row.id}`);
+//};
+
+
 const handleRowClick = (row: frontend.IOperationsList) => {
-  router.push(`/stock/${props.stockID}/operation/${row.id}`);
+  void router.push({
+    name: 'receipt-journal',
+    params: { kind: 'production' },
+    query: {
+      op: String(row.id),
+      wh: String(props.stockID),
+    },
+  });
 };
+
 
 onMounted(async () => {
   await fetchOperations();

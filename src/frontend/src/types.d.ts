@@ -877,6 +877,8 @@ declare namespace frontend {
         search?: string;
         page?: number;
         page_size?: number;
+        stock_id? :number;
+        operation_id?: number;
     }
 
     interface IReceiptJournalRow {

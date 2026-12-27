@@ -2397,6 +2397,8 @@ def build_journal_filters(
     date_from: datetime.date | None = None,
     date_to: datetime.date | None = None,
     search: str | None = None,
+    stock_id: int | None = None,
+    operation_id: int | None = None,
 ) -> tuple[list[str], dict[str, Any]]:
     """Собирает условия WHERE журнала: общие для запроса данных и COUNT.
 
@@ -2421,18 +2423,26 @@ def build_journal_filters(
         conditions.append("d.doc_date < %(date_to)s")
         params["date_to"] = date_to + datetime.timedelta(days=1)
 
+    if stock_id is not None:
+        conditions.append("d.stock_id = %(stock)s")
+        params["stock_id"] = stock_id
+
+    if operation_id is not None:
+        conditions.append("d.operation_id = %(operation_id)s")
+        params["operation_id"] = operation_id
+
     search_clean = (search or "").strip()
     if search_clean:
         if doc_type == DOC_TYPE_SUPPLIER:
-            third_field = "c.name"
+            search_field = "c.name"
         elif doc_type == DOC_TYPE_PRODUCTION:
-            third_field = "o.name"
+            search_field = "o.name"
         else:
             raise ValueError(f"search is not supported for doc_type {doc_type}")
 
         conditions.append(
             f"(d.doc_number LIKE %(like)s OR m.material LIKE %(like)s "
-            f"OR {third_field} LIKE %(like)s)"
+            f"OR {search_field} LIKE %(like)s)"
         )
         escaped = search_clean.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
         params["like"] = f"%{escaped}%"
@@ -2455,8 +2465,10 @@ async def select_receipt_journal(
     search: str | None = None,
     page: int = 1,
     page_size: int = DEFAULT_PAGE_SIZE,
+    stock_id: int | None = None,
+    operation_id: int | None = None,
 ) -> dict[str, Any]:
-    conditions, params = build_journal_filters(doc_type, date_from, date_to, search)
+    conditions, params = build_journal_filters(doc_type, date_from, date_to, search, stock_id, operation_id)
     where_clause = " AND ".join(conditions)
     params.update(build_page_params(page, page_size))
 
@@ -2464,6 +2476,10 @@ async def select_receipt_journal(
     sub_conditions = [
         "dd.arrival_doc_type = %(doc_type)s",
     ]
+    if "stock_id" in params:
+        sub_conditions.append("dd.stock = %(stock_id)s")   
+    if "operation_id" in params:
+        sub_conditions.append("dd.operation = %(operation_id)s")   
     if "date_from" in params:
         sub_conditions.append("dd.doc_date >= %(date_from)s")
     if "date_to" in params:

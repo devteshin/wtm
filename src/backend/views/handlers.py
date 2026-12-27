@@ -343,9 +343,11 @@ async def get_receipt_journal(request: Request):
     search = (request.query.get("search") or "").strip() or None
     page = query_int(request, "page", default=1)
     page_size = query_int(request, "page_size", default=DEFAULT_PAGE_SIZE)
+    stock_id = query_date(request, "stock_id")
+    operation_id = query_date(request, "operation_id")
 
     async with request.app["db"].acquire() as conn:
-        rows = await select_receipt_journal(conn, doc_type, date_from, date_to, search, page, page_size)
+        rows = await select_receipt_journal(conn, doc_type, date_from, date_to, search, page, page_size, stock_id, operation_id)
     return await jsonify(rows, request)
 
 async def get_receipt_docs(request: Request):
