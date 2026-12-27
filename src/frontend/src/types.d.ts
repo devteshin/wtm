@@ -892,6 +892,7 @@ declare namespace frontend {
         stock_name: string | null;
         material_id: number | null;
         material_name: string | null;
+        qty: number|null;
         gross_weight: number | null;
         net_weight: number | null;
     }

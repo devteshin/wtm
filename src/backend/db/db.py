@@ -2490,6 +2490,7 @@ async def select_receipt_journal(
         FROM arrival_doc AS d
         LEFT JOIN (
             SELECT a.doc_id, a.material,
+                SUM(a.tare_amount) AS qty,
                 SUM(a.gross_weight) AS gross_weight,
                 SUM(a.net_weight)   AS net_weight
             FROM arrival AS a
@@ -2519,6 +2520,7 @@ async def select_receipt_journal(
             st.name              AS stock_name,
             g.material           AS material_id,
             m.material           AS material_name,
+            g.qty,
             g.gross_weight,
             g.net_weight
         {joins}
@@ -2528,10 +2530,10 @@ async def select_receipt_journal(
 
     async with conn.cursor() as cur:
         await cur.execute(data_sql, params)
-        print(cur._executed)
+        #print(cur._executed)
         items = await cur.fetchall()
         await cur.execute(count_sql, params)
-        print(cur._executed)
+        #print(cur._executed)
         res = await cur.fetchone()
         total = res["total"] if res else 0
 

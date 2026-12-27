@@ -18,6 +18,7 @@ export interface ReceiptJournalRow extends JournalRowBase {
   stockFromName: string | null;
   materialId: number | null;
   materialName: string | null;
+  qty: number | null;
   gross: number | null;
   net: number | null;
 }
@@ -49,6 +50,13 @@ const sharedColumns: ColDef<ReceiptJournalRow>[] = [
     headerName: 'Материал',
     flex: 1,
     minWidth: 200,
+  },
+  {
+    field: 'qty',
+    headerName: 'Кол-во',
+    width: 100,
+    type: 'numericColumn',
+    valueFormatter: money,
   },
   {
     field: 'gross',
@@ -106,6 +114,7 @@ async function fetchRealPage(query: JournalQuery): Promise<JournalPage<ReceiptJo
       stockFromName: d.stock_from_name,
       materialId: d.material_id,
       materialName: d.material_name,
+      qty: d.qty,
       gross: d.gross_weight,
       net: d.net_weight,
   }));
