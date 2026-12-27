@@ -86,13 +86,13 @@ export function headerFields(
   doc: ReceiptDocData,
   opts: { 
     lockType?: boolean; 
-    lockRequisites?: boolean;
+    lockOperation?: boolean;
+    lockWarehouse?: boolean;
     onCreateOperation?: (name: string) => Promise<number | null>; 
   } = {},
   
 ): HeaderFieldDef[] {
   const isProd = doc.docType === DOC_TYPE_PRODUCTION;
-  const lockReq = opts.lockRequisites === true;
 
   return assertKeys([
     { prop: 'docNum',  label: 'Номер документа', type: 'text', span: 12, placeholder: 'номер документа' },
@@ -108,8 +108,8 @@ export function headerFields(
     { prop: 'vehicle', label: 'Автомобиль', type: 'text', span: 12, placeholder: 'гос.номер автомобиля', hidden: isProd },
     { prop: 'brand',   label: 'Марка',      type: 'text', span: 12, placeholder: 'марка автомобиля',     hidden: isProd },
     { prop: 'driver',  label: 'Водитель',   type: 'text', placeholder: 'ФИО водителя',              hidden: isProd },
-    { prop: 'operationId', label: 'Операция', type: 'select', meta: 'operations', disabled: lockReq, onCreate: opts.onCreateOperation },
-    { prop: 'warehouseId', label: 'Склад',    type: 'select', meta: 'warehouses', disabled: lockReq },
+    { prop: 'operationId', label: 'Операция', type: 'select', meta: 'operations', disabled: opts.lockOperation === true, onCreate: opts.onCreateOperation },
+    { prop: 'warehouseId', label: 'Склад',    type: 'select', meta: 'warehouses', disabled: opts.lockWarehouse === true },
   ]);
 }
 

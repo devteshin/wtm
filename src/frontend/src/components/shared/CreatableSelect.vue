@@ -12,11 +12,13 @@ const props = withDefaults(defineProps<{
   placeholder?: string;
   clearable?: boolean;
   loading?: boolean;
+  disabled?: boolean;
   onCreate?: (name: string) => Promise<number | null>;
 }>(), {
   placeholder: 'не задан',
   clearable: true,
   loading: false,
+  disabled: false,
   onCreate: undefined,
 });
 
@@ -109,6 +111,7 @@ const onVisibleChange = (v: boolean): void => {
       :loading="loading"
       :clearable="clearable"
       :placeholder="placeholder"
+      :disabled="props.disabled === true"
       @change="onSelect"
       @visible-change="onVisibleChange"
     />

@@ -157,7 +157,8 @@ const doc = ref<ReceiptDocData>({
 
 const fields = computed(() => headerFields(doc.value, {
   lockType: props.lockType,
-  lockRequisites: props.presetWarehouseId != null || props.presetOperationId != null,
+  lockOperation: props.presetOperationId != null,
+  lockWarehouse: props.presetWarehouseId != null,
   onCreateOperation: (name) => runCreate('operation', name, () => {}),
 }));
 const cols = computed(() => columns(doc.value.docType));
@@ -637,7 +638,9 @@ async function confirmDiscard(): Promise<boolean> {
 const beforeUnload = (e: BeforeUnloadEvent): void => {
   if (isDirty.value) {
     e.preventDefault();
-    e.returnValue = '';
+    // returnValue deprecated в lib.dom, но Firefox и старые Chromium
+    // показывают диалог только по нему — оставляем намеренно
+    (e as { returnValue?: string }).returnValue = '';
   }
 };
 

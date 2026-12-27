@@ -1,14 +1,18 @@
 <!-- src/components/documents/receipt/DocOverlayHost.vue -->
 <template>
   <div v-if="ov.open" class="doc-overlay">
-     {{ console.log('[overlay] open', ov.state) }}
+
     <ReceiptDoc
       :key="overlayKey"
       :kind="ov.kind!"
       :doc-id="ov.docId"
+      :lock-type="ov.state?.lockType"
+      :preset-operation-id="ov.state?.presetOperationId"
+      :preset-warehouse-id="ov.state?.presetWarehouseId"
       @closed="onClosed"
       @saved="ov.markSaved"
     />
+
   </div>
 </template>
 

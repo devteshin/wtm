@@ -308,11 +308,20 @@ async def get_receipt_material_tare_ranges(request: Request):
         rows = await select_receipt_material_tare_ranges(conn, material_id)
     return await jsonify(rows, request)
 
-def query_int(request: Request, name: str, default: int | None = None) -> int:
-    """query-параметр -> int; мусор -> 400. Без параметра — default."""
+def query_int(
+    request: Request,
+    name: str,
+    default: int | None = None,
+    *,
+    required: bool = False,
+) -> int | None:
+    """query-параметр -> int | None; мусор -> 400.
+
+    Нет параметра: required=True -> 400, иначе -> default (None = не задан).
+    """
     raw = request.query.get(name)
     if raw is None or raw == "":
-        if default is None:
+        if required:
             raise ApiError(400, f"Параметр '{name}' обязателен")
         return default
     try:
@@ -334,7 +343,7 @@ def query_date(request: Request, name: str) -> datetime.date | None:
 
 async def get_receipt_journal(request: Request):
     """GET /receipt/journal — построчный журнал приёмки (документ/материал)."""
-    doc_type = query_int(request, "doc_type")          # обязательный
+    doc_type = query_int(request, "doc_type", required=True)          # обязательный
     if doc_type not in VALID_DOC_TYPES:
         raise ApiError(400, f"doc_type должен быть {DOC_TYPE_SUPPLIER} или {DOC_TYPE_PRODUCTION}")
 

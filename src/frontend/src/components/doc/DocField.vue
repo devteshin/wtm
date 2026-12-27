@@ -53,6 +53,7 @@ const options = computed(() =>
     :on-create="field.onCreate"
     :placeholder="field.label"
     :clearable="field.clearable ?? true"
+    :disabled="field.disabled === true"
     @update:model-value="value = $event"
   />
   
