@@ -467,6 +467,27 @@ async def select_receipt_meta(conn: Connection):
         "shape_options": shape_options
     }
 
+async def select_issue_meta(conn: Connection):
+    q_stock = "SELECT id, name FROM stock WHERE app = 1"
+    q_customer = "SELECT id, name FROM companies ORDER BY name"     # покупатели
+
+    async with conn.cursor() as cur:
+        await cur.execute(q_stock)
+        stock_list = await cur.fetchall()
+        await cur.execute(q_customer)
+        customer_list = await cur.fetchall()
+
+    material_list = await select_materials_list(conn)
+    operation_list = await select_operations_list(conn)
+
+    return {
+        "material_list": material_list,
+        "stock_list": stock_list,
+        "customer_list": customer_list,
+        "operation_list": operation_list,
+    }
+
+
 async def select_receipt_operation_materials(conn: Connection, operation_id: int):
     q = """
     SELECT product_id FROM operations WHERE id = %(operation_id)s
@@ -622,6 +643,117 @@ async def save_receipt_doc(conn, payload: dict) -> dict:
             raise
 
     return {"doc_id": doc_id}
+
+
+async def save_shipment_doc(conn, payload: dict) -> dict:
+    doc_id = payload.get("doc_id") or 0
+    customer_id = payload.get("customer_id") or 0
+    stock_to = payload.get("stock_to") or 0
+
+
+    async with conn.cursor() as cur:
+        try:
+            await conn.begin()
+            if doc_id:
+                await cur.execute(
+                    """
+                    UPDATE shipment_doc SET
+                        doc_number = %s, doc_date = %s, car_number = %s, car_brand = %s,
+                        car_driver = %s, stock = %s, stock_in = %s, customer_id = %s
+                    WHERE id = %s
+                    """,
+                    (payload["doc_number"], payload["doc_date"],
+                    payload["car_number"], payload["car_brand"], payload["car_driver"],
+                    payload["stock"], stock_to, customer_id, doc_id),
+                )
+            else:    
+                await cur.execute(
+                    """
+                    INSERT INTO shipment_doc
+                        (doc_number, doc_date, car_number, car_brand,
+                        car_driver, stock, stock_in, customer_id)
+                    VALUES (%s, %s, %s, %s, %s, %s, %s, %s)
+                    """,
+                    (payload["doc_number"], payload["doc_date"],
+                    payload["car_number"], payload["car_brand"], payload["car_driver"],
+                    payload["stock"], stock_to, customer_id),
+                )
+                doc_id = cur.lastrowid
+            rows = [
+                (
+                    f"{r['material_id']}_{r['tare_id']}", 1, r["gross_weight"], r["net_weight"],
+                    r["material_id"], r["tare_id"], doc_id,
+                )
+                for r in payload["rows"]
+            ]
+            await cur.executemany(
+                """
+                INSERT INTO shipment
+                    (key_material, tare_amount, gross_weight, net_weight, material, tare_id, doc_id)
+                VALUES (%s, %s, %s, %s, %s, %s, %s)
+                """,
+                rows,
+            )
+
+            await conn.commit()
+        except Exception:
+            await conn.rollback()
+            raise
+
+    return {"doc_id": doc_id}
+
+async def save_production_doc(conn, payload: dict) -> dict:
+    doc_id = payload.get("doc_id") or 0
+    operation_id = payload.get("doc_id") or 0
+
+    async with conn.cursor() as cur:
+        try:
+            await conn.begin()
+            if doc_id:
+                await cur.execute(
+                    """
+                    UPDATE production_doc SET
+                        doc_number = %s, production_date = %s, operation = %s, stock = %s 
+                    WHERE id = %s
+                    """,
+                    (payload["doc_number"], payload["doc_date"],
+                    operation_id, payload["stock"], doc_id),
+                )
+            else:    
+                await cur.execute(
+                    """
+                    INSERT INTO production_doc
+                        (doc_number, production_date, operation, stock)
+                    VALUES (%s, %s, %s, %s)
+                    """,
+                    (payload["doc_number"], payload["doc_date"],
+                    operation_id, payload["stock_id"]),
+                )
+                doc_id = cur.lastrowid
+            rows = [
+                (
+                    f"{r['material_id']}_{r['tare_id']}", r["qty"], r["net_weight"],
+                    r["material_id"], r["tare_id"], doc_id,
+                )
+                for r in payload["rows"]
+            ]
+            await cur.executemany(
+                """
+                INSERT INTO production
+                    (key_material, tare_amount, tare_amount, net_weight, material, tare_id, doc_id)
+                VALUES (%s, %s, %s, %s, %s, %s)
+                """,
+                rows,
+            )
+
+            await conn.commit()
+        except Exception:
+            await conn.rollback()
+            raise
+
+    return {"doc_id": doc_id}
+
+
 
 
 async def select_receipt_contract_meta(conn: Connection):

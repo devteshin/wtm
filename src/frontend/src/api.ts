@@ -318,6 +318,11 @@ class ClientAPI {
         });
     }
 
+    async deleteReceiptDoc(query: { doc_id: number }): Promise<void> {
+        const p = new URLSearchParams({ doc_id: String(query.doc_id) });
+        return this.request<void>(`${BASE_URL}/receipt/delete?${p.toString()}`);
+    }
+
 
     async fetchMetricsInventoryAging(params: frontend.IMetricsInventoryAgingQueryParams = {}) {
         this.checkToken();
@@ -1213,6 +1218,41 @@ class ClientAPI {
             `${BASE_URL}/receipt/journal${qs ? `?${qs}` : ""}`,
         ));
     }
+
+    async fetchIssueMeta(): Promise<frontend.IIssueMeta> {
+        return this.requestSafe(() =>
+            this.request<frontend.IIssueMeta>(`${BASE_URL}/issue/meta`));
+    }
+
+    async fetchIssueJournal(query: frontend.IIssueJournalQuery): Promise<frontend.IIssueJournalPage> {
+        const p = new URLSearchParams({ doc_type: String(query.doc_type) });
+        if (query.date_from) p.set('date_from', query.date_from);
+        if (query.date_to) p.set('date_to', query.date_to);
+        if (query.search) p.set('search', query.search);
+        if (query.page != null) p.set('page', String(query.page));
+        if (query.page_size != null) p.set('page_size', String(query.page_size));
+        if (query.stock_id != null) p.set('stock_id', String(query.stock_id));
+        if (query.operation_id != null) p.set('operation_id', String(query.operation_id));
+        return this.request<frontend.IIssueJournalPage>(`${BASE_URL}/issue/journal?${p.toString()}`);
+    }
+
+    async fetchIssueDoc(query: { doc_id: number }): Promise<frontend.IIssueDoc> {
+        const p = new URLSearchParams({ doc_id: String(query.doc_id) });
+        return this.request<frontend.IIssueDoc>(`${BASE_URL}/issue/doc?${p.toString()}`);
+    }
+
+    async saveIssueDoc(payload: frontend.IIssueSavePayload): Promise<frontend.IIssueSaveResult> {
+        return this.request<frontend.IIssueSaveResult>(`${BASE_URL}/issue/save`, {
+            method: 'POST',
+            body: JSON.stringify(payload),
+        });
+    }
+
+    async deleteIssueDoc(query: { doc_id: number }): Promise<void> {
+        const p = new URLSearchParams({ doc_id: String(query.doc_id) });
+        return this.request<void>(`${BASE_URL}/issue/delete?${p.toString()}`);
+    }
+
 
     
 }

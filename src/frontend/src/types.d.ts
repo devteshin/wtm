@@ -903,5 +903,101 @@ declare namespace frontend {
     }
 
 
+    export interface IIssueMeta {
+        material_list: IMetaOption[];
+        stock_list: IMetaOption[];
+        customer_list: IMetaOption[];
+        operation_list: IMetaOption[];
+    }
+
+    // шапка приходит разной по видам: production без customer/машины,
+    // shipment без operation — поэтому необязательные поля допускают null
+    export interface IIssueDoc {
+        id: number;
+        doc_number: string;
+        doc_date: string;                 // production_date AS doc_date
+        doc_type: number;
+        operation_id: number | null;      // production
+        stock: number;                    // склад-источник, оба вида
+        stock_to: number | null;          // shipment
+        customer_id: number | null;       // shipment
+        car_number: string | null;        // shipment
+        car_brand: string | null;
+        car_driver: string | null;
+        doc_items: IIssueDocItem[];
+    }
+
+    export interface IIssueDocItem {
+        material_id: number | null;
+        material_name: string | null;     // из JOIN, для отображения
+        material_mark_group: string | null;
+        tare_id: number | null;
+        tare_mark: string | null;
+        tare_type: string | null;
+        qty: number | null;               // production (tare_amount)
+        gross_weight: number | null;      // shipment
+        net_weight: number | null;        // оба вида
+    }
+
+    export interface IIssueSavePayload {
+        doc_id?: number;                  // нет → новый документ
+        doc_type: number;
+        doc_number: string;
+        doc_date: string;
+        stock: number | null;
+        operation_id: number | null;      // production
+        customer_id: number | null;       // shipment
+        stock_to: number | null;          // shipment
+        car_number: string | null;
+        car_brand: string | null;
+        car_driver: string | null;
+        rows: IIssueRowSave[];
+    }
+
+    export interface IIssueRowSave {
+        material_id: number | null;       // null не пройдёт валидацию — см. validateDoc
+        tare_id: number | null;
+        qty: number | null;               // production
+        gross_weight: number | null;      // shipment
+        net_weight: number | null;
+    }
+
+    export interface IIssueSaveResult {
+        doc_id: number;
+    }
+
+    interface IIssueJournalQuery {
+        doc_type: 0 | 1;
+        date_from?: string;
+        date_to?: string;
+        search?: string;
+        page?: number;
+        page_size?: number;
+        stock_id? :number;
+        operation_id?: number;
+    }
+
+    interface IIssueJournalRow {
+        doc_id: number;
+        doc_number: string;
+        doc_date: string;
+        doc_type: number;
+        customer_name: string | null;
+        stock_to_name: string | null;
+        operation_name: string | null;
+        stock_name: string | null;
+        material_id: number | null;
+        material_name: string | null;
+        qty: number|null;
+        gross_weight: number | null;
+        net_weight: number | null;
+    }
+
+    interface IIssueJournalPage {
+        total: number;
+        items: IIssueJournalRow[];
+    }
+
+
 
 }

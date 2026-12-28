@@ -18,7 +18,8 @@ from db import (check_user, select_task, select_tasks, change_password, select_m
                 select_receipt_meta, select_receipt_docs, save_receipt_doc,
                 select_receipt_contract_meta, select_receipt_contract_doc, select_receipt_contract_briefs, select_receipt_contract_schedule, save_receipt_contract_doc, create_receipt_contract_nomenclature, delete_receipt_contract_doc,
                 save_receipt_contract_shipment_doc, delete_receipt_contract_shipment_doc, select_receipt_contract_shipment_doc, select_receipt_contract_shipment_meta,
-                select_receipt_operation_materials, select_receipt_material_tare_ranges, select_receipt_journal, 
+                select_receipt_operation_materials, select_receipt_material_tare_ranges, select_receipt_journal,
+                select_issue_meta, 
                 )
 
 from utils import jsonify
@@ -294,6 +295,11 @@ async def get_measurements_data(request: Request):
 async def get_receipt_meta(request: Request):
     async with request.app["db"].acquire() as conn:
         rows = await select_receipt_meta(conn)
+    return await jsonify(rows, request)
+
+async def get_issue_meta(request: Request):
+    async with request.app["db"].acquire() as conn:
+        rows = await select_issue_meta(conn)
     return await jsonify(rows, request)
 
 async def get_receipt_operation_materials(request: Request):
