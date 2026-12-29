@@ -15,7 +15,7 @@ from .handlers import (
     get_receipt_contract_meta, get_receipt_contract_doc, save_receipt_contract_doc_handler, get_receipt_contract_briefs, get_receipt_contract_schedule, create_receipt_contract_nomenclature_handler, delete_receipt_contract_doc_handler,
     save_receipt_contract_shipment_doc_handler, delete_receipt_contract_shipment_doc_handler, get_receipt_contract_shipment_doc, get_receipt_contract_shipment_meta,
     get_receipt_operation_materials, get_receipt_material_tare_ranges, get_receipt_journal,
-    get_issue_meta, get_issue_journal, get_issue_docs,
+    get_issue_meta, get_issue_journal, get_issue_docs, save_issue_doc_handler
     )
 
 
@@ -94,6 +94,7 @@ def setup_handlers(app: Application):
         ("GET", "/api/receipt/material/tare_ranges", get_receipt_material_tare_ranges, "get_receipt_material_tare_ranges"),
         ("GET", "/api/receipt/docs", get_receipt_docs, "get_receipt_docs"),
         ("POST", "/api/receipt/save", save_receipt_doc_handler, "save_receipt_doc_handler"),
+        ("POST", "/api/issue/save", save_issue_doc_handler, "save_issue_doc_handler"),
         ("GET", "/api/receipt/contract/meta", get_receipt_contract_meta, "get_receipt_contract_meta"),
         ("GET", "/api/receipt/contract/doc", get_receipt_contract_doc, "get_receipt_contract_doc"),
         ("GET", "/api/receipt/contract/briefs", get_receipt_contract_briefs, "get_receipt_contract_briefs"),

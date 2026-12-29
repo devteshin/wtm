@@ -19,7 +19,7 @@ from db import (check_user, select_task, select_tasks, change_password, select_m
                 select_receipt_contract_meta, select_receipt_contract_doc, select_receipt_contract_briefs, select_receipt_contract_schedule, save_receipt_contract_doc, create_receipt_contract_nomenclature, delete_receipt_contract_doc,
                 save_receipt_contract_shipment_doc, delete_receipt_contract_shipment_doc, select_receipt_contract_shipment_doc, select_receipt_contract_shipment_meta,
                 select_receipt_operation_materials, select_receipt_material_tare_ranges, select_receipt_journal,
-                select_issue_meta, select_issue_journal, select_issue_docs
+                select_issue_meta, select_issue_journal, select_issue_docs, save_issue_doc
                 )
 
 from utils import jsonify
@@ -445,6 +445,51 @@ async def save_receipt_doc_handler(request: Request):
         raise HTTPConflict(text=json.dumps({"detail": str(e)}), content_type="application/json")
     except ItemsConsumptionError as e:
         raise HTTPBadRequest(text=json.dumps({"detail": str(e)}), content_type="application/json")
+    return await jsonify(result, request)
+
+def _bad_request(detail: str) -> web.HTTPBadRequest:
+    return web.HTTPBadRequest(
+        text=json.dumps({"detail": detail}),
+        content_type="application/json",
+    )
+
+# POST /api/issue/save
+async def save_issue_doc_handler(request: Request):
+    # битый JSON или не-объект — 400, а не 500
+    try:
+        payload = await request.json()
+    except Exception:
+        raise _bad_request("invalid json")
+
+    if not isinstance(payload, dict):
+        raise _bad_request("payload must be an object")
+
+    # doc_type — только из известного списка
+    doc_type = payload.get("doc_type")
+    if doc_type not in (DOC_TYPE_CUSTOMER, DOC_TYPE_PRODUCTION):
+        raise _bad_request(f"not supported doc_type {doc_type}")
+
+    # номер обязателен и непуст (фронт тримит, но серверу верить нельзя)
+    doc_number = payload.get("doc_number")
+    if not isinstance(doc_number, str) or not doc_number.strip():
+        raise _bad_request("doc_number is required")
+
+    # rows — обязательный список с обязательными ключами в каждой строке
+    rows = payload.get("rows")
+    if not isinstance(rows, list):
+        raise _bad_request("rows must be a list")
+    for i, r in enumerate(rows):
+        if not isinstance(r, dict) or "material_id" not in r or "tare_id" not in r:
+            raise _bad_request(f"rows[{i}] is malformed")
+
+    try:
+        async with request.app["db"].acquire() as conn:
+            result = await save_issue_doc(conn, payload)
+    except DocumentExistsError as e: #канал 409 не используется: контроль номеров для отгрузки и списания не предусмотрен, но возжмен в будущем
+        raise web.HTTPConflict(
+            text=json.dumps({"detail": str(e)}),
+            content_type="application/json",
+        )
     return await jsonify(result, request)
 
 async def get_receipt_contract_meta(request: Request):

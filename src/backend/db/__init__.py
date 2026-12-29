@@ -15,7 +15,7 @@ from .db import (
     select_receipt_contract_meta, select_receipt_contract_doc, select_receipt_contract_briefs, select_receipt_contract_schedule, save_receipt_contract_doc, create_receipt_contract_nomenclature, delete_receipt_contract_doc,
     save_receipt_contract_shipment_doc, delete_receipt_contract_shipment_doc, select_receipt_contract_shipment_doc, select_receipt_contract_shipment_meta,
     select_receipt_operation_materials, select_receipt_material_tare_ranges, select_receipt_journal,
-    select_issue_meta, select_issue_journal, select_issue_docs,
+    select_issue_meta, select_issue_journal, select_issue_docs, save_issue_doc,
     DocumentExistsError, ItemsExistsError, ItemsConsumptionError, MaterialError, NameConflict,
     DOC_TYPE_CUSTOMER, DOC_TYPE_SUPPLIER, DOC_TYPE_PRODUCTION, VALID_DOC_TYPES, MAX_PAGE_SIZE, DEFAULT_PAGE_SIZE
 )
@@ -101,6 +101,7 @@ __all__ = (
     "select_receipt_docs",
     "select_issue_docs",
     "save_receipt_doc",
+    "save_issue_doc",
     "select_receipt_contract_meta", 
     "select_receipt_contract_doc", 
     "select_receipt_contract_briefs", 

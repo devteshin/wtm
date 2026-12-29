@@ -706,6 +706,15 @@ async def save_receipt_doc(conn, payload: dict) -> dict:
 
     return {"doc_id": doc_id}
 
+async def save_issue_doc(conn, payload: dict) -> dict:
+    doc_type = payload.get("doc_type")
+    if doc_type == DOC_TYPE_CUSTOMER:
+        return await save_shipment_doc(conn, payload)
+    elif doc_type == DOC_TYPE_PRODUCTION:
+        return await save_production_doc(conn, payload)
+    else:
+        raise ValueError(f"not supported doc_type {doc_type}")
+
 
 async def save_shipment_doc(conn, payload: dict) -> dict:
     doc_id = payload.get("doc_id") or 0
@@ -728,6 +737,7 @@ async def save_shipment_doc(conn, payload: dict) -> dict:
                     payload["car_number"], payload["car_brand"], payload["car_driver"],
                     payload["stock"], stock_to, customer_id, doc_id),
                 )
+                await cur.execute("DELETE FROM shipment WHERE doc_id = %s", (doc_id,))
             else:    
                 await cur.execute(
                     """
@@ -766,7 +776,7 @@ async def save_shipment_doc(conn, payload: dict) -> dict:
 
 async def save_production_doc(conn, payload: dict) -> dict:
     doc_id = payload.get("doc_id") or 0
-    operation_id = payload.get("doc_id") or 0
+    operation_id = payload.get("operation_id") or 0
 
     async with conn.cursor() as cur:
         try:
@@ -781,6 +791,7 @@ async def save_production_doc(conn, payload: dict) -> dict:
                     (payload["doc_number"], payload["doc_date"],
                     operation_id, payload["stock"], doc_id),
                 )
+                await cur.execute("DELETE FROM production WHERE doc_id = %s", (doc_id,))
             else:    
                 await cur.execute(
                     """
@@ -789,7 +800,7 @@ async def save_production_doc(conn, payload: dict) -> dict:
                     VALUES (%s, %s, %s, %s)
                     """,
                     (payload["doc_number"], payload["doc_date"],
-                    operation_id, payload["stock_id"]),
+                    operation_id, payload["stock"]),
                 )
                 doc_id = cur.lastrowid
             rows = [
@@ -802,7 +813,7 @@ async def save_production_doc(conn, payload: dict) -> dict:
             await cur.executemany(
                 """
                 INSERT INTO production
-                    (key_material, tare_amount, tare_amount, net_weight, material, tare_id, doc_id)
+                    (key_material, tare_amount, net_weight, material, tare_id, doc_id)
                 VALUES (%s, %s, %s, %s, %s, %s)
                 """,
                 rows,
