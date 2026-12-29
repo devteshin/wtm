@@ -1224,21 +1224,23 @@ class ClientAPI {
             this.request<frontend.IIssueMeta>(`${BASE_URL}/issue/meta`));
     }
 
-    async fetchIssueJournal(query: frontend.IIssueJournalQuery): Promise<frontend.IIssueJournalPage> {
-        const p = new URLSearchParams({ doc_type: String(query.doc_type) });
-        if (query.date_from) p.set('date_from', query.date_from);
-        if (query.date_to) p.set('date_to', query.date_to);
-        if (query.search) p.set('search', query.search);
-        if (query.page != null) p.set('page', String(query.page));
-        if (query.page_size != null) p.set('page_size', String(query.page_size));
-        if (query.stock_id != null) p.set('stock_id', String(query.stock_id));
-        if (query.operation_id != null) p.set('operation_id', String(query.operation_id));
-        return this.request<frontend.IIssueJournalPage>(`${BASE_URL}/issue/journal?${p.toString()}`);
+    async fetchIssueJournal(
+        params: frontend.IIssueJournalQuery,
+    ): Promise<frontend.IIssueJournalPage> {
+        const qs = this.buildQuery(params);
+        // журнал — тяжёлый GET: обрыв и 5xx retray-им, 4xx — нет
+        return this.requestSafe(() => this.request<frontend.IIssueJournalPage>(
+            `${BASE_URL}/issue/journal${qs ? `?${qs}` : ""}`,
+        ));
     }
 
-    async fetchIssueDoc(query: { doc_id: number, doc_type: number }): Promise<frontend.IIssueDoc> {
-        const p = new URLSearchParams({ doc_id: String(query.doc_id) });
-        return this.request<frontend.IIssueDoc>(`${BASE_URL}/issue/doc?${p.toString()}`);
+    async fetchIssueDocs( params: { doc_id?: number; doc_number?: string; doc_type?: number }): Promise<frontend.IIssueDocs> {
+        if (!params.doc_id && !params.doc_number) {
+            throw new Error('fetchIssueDocs: требуется doc_id или doc_number');
+        }
+        const qs = this.buildQuery(params);
+        return this.requestSafe(() =>
+            this.request<frontend.IIssueDocs>(`${BASE_URL}/issue/docs${qs ? `?${qs}` : ''}`));
     }
 
     async saveIssueDoc(payload: frontend.IIssueSavePayload): Promise<frontend.IIssueSaveResult> {

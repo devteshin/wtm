@@ -15,7 +15,7 @@ from .handlers import (
     get_receipt_contract_meta, get_receipt_contract_doc, save_receipt_contract_doc_handler, get_receipt_contract_briefs, get_receipt_contract_schedule, create_receipt_contract_nomenclature_handler, delete_receipt_contract_doc_handler,
     save_receipt_contract_shipment_doc_handler, delete_receipt_contract_shipment_doc_handler, get_receipt_contract_shipment_doc, get_receipt_contract_shipment_meta,
     get_receipt_operation_materials, get_receipt_material_tare_ranges, get_receipt_journal,
-    get_issue_meta,
+    get_issue_meta, get_issue_journal, get_issue_docs,
     )
 
 
@@ -106,6 +106,8 @@ def setup_handlers(app: Application):
         ("GET", "/api/receipt/contract/shipment/doc", get_receipt_contract_shipment_doc, "get_receipt_contract_shipment_doc"),
         ("GET", "/api/receipt/contract/shipment/meta", get_receipt_contract_shipment_meta, "get_receipt_contract_shipment_meta"),
         ("GET", "/api/receipt/journal", get_receipt_journal, "get_receipt_journal"),
+        ("GET", "/api/issue/journal", get_issue_journal, "get_issue_journal"),
+        ("GET", "/api/issue/docs", get_issue_docs, "get_issue_docs"),
     ]
     for method, path, func, name in [*views]:
         app.router.add_route(method, path, func, name=name)

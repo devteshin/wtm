@@ -910,6 +910,11 @@ declare namespace frontend {
         operation_list: IMetaOption[];
     }
 
+    export interface IIssueDocs {
+        docs: IIssueDoc[];
+    }
+
+
     // шапка приходит разной по видам: production без customer/машины,
     // shipment без operation — поэтому необязательные поля допускают null
     export interface IIssueDoc {

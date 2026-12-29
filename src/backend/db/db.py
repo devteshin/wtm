@@ -27,9 +27,10 @@ MATERIAL_KIND_PROBE = 1
 DUP_ENTRY = 1062
 
 DOC_TYPE_SUPPLIER = 0
+DOC_TYPE_CUSTOMER = 0
 DOC_TYPE_PRODUCTION = 1
 
-VALID_DOC_TYPES = {DOC_TYPE_SUPPLIER, DOC_TYPE_PRODUCTION}
+VALID_DOC_TYPES = {DOC_TYPE_CUSTOMER, DOC_TYPE_SUPPLIER, DOC_TYPE_PRODUCTION}
 
 MAX_PAGE_SIZE = 500
 DEFAULT_PAGE_SIZE = 100
@@ -569,6 +570,67 @@ async def select_receipt_docs(conn: Connection, doc_id: int | None, doc_number: 
             for item in doc_items:
                 if isinstance(item.get("shape_ids"), str):
                     item["shape_ids"] = json.loads(item["shape_ids"])
+            docs[0]["doc_items"] = doc_items
+        result["docs"] = docs
+    return result
+
+async def select_issue_docs(conn: Connection, doc_id: int | None, doc_type: int, doc_number: str | None):
+    if doc_id is None and not doc_number:
+        raise ValueError("doc_id or doc_number required")
+
+    if doc_type == DOC_TYPE_PRODUCTION:
+        q_docs = """
+            SELECT id, doc_number, production_date AS doc_date, stock, operation
+            FROM production_doc
+        """
+        if doc_id is not None:
+            q_docs += " WHERE id = %(doc_id)s"
+        else:
+            q_docs += " WHERE doc_number = %(doc_number)s"
+
+        q_doc_items = """
+            SELECT m.material AS material_name, p.material AS material_id, , p.tare_id, md.tare_mark, md.tare_type
+                , CONCAT(IFNULL(md.lab_material_mark, md.material_mark), ' ', IFNULL(md.lab_material_group, md.material_group)) AS material_mark_group
+                , tare_amount AS qty, net_weight
+            FROM production AS p
+            LEFT JOIN material_data AS md ON md.key_material = p.key_material
+            LEFT JOIN material AS m ON m.id = p.material
+            WHERE p.doc_id = %(doc_id)s
+            ORDER BY m.material, p.tare_id
+        """
+    elif doc_type == DOC_TYPE_CUSTOMER:
+        q_docs = """
+            SELECT id, doc_number, doc_date, car_number,
+                car_brand, car_driver, stock, stock_in AS stock_to, customer_id
+            FROM shipment_doc
+        """
+        if doc_id is not None:
+            q_docs += " WHERE id = %(doc_id)s"
+        else:
+            q_docs += " WHERE doc_number = %(doc_number)s"
+
+        q_doc_items = """
+            SELECT m.material AS material_name, s.materail AS material_id, s.tare_id, md.tare_mark, md.tare_type
+                , CONCAT(IFNULL(md.lab_material_mark, md.material_mark), ' ', IFNULL(md.lab_material_group, md.material_group)) AS material_mark_group
+                , gross_weight, net_weight
+            FROM shipment AS s
+            LEFT JOIN material_data AS md ON md.key_material = s.key_material
+            LEFT JOIN material AS m ON m.id = s.material
+            WHERE s.doc_id = %(doc_id)s
+            ORDER BY m.material, s.tare_id
+        """
+    else:
+        raise ValueError(f"search is not supported for doc_type {doc_type}")
+
+
+    result: dict = {"docs": []}
+    async with conn.cursor() as cur:
+        await cur.execute(q_docs, {"doc_id": doc_id})
+        docs = await cur.fetchall()
+        if len(docs) == 1:
+            doc_id = docs[0].get("id")
+            await cur.execute(q_doc_items, {"doc_id": doc_id})
+            doc_items = await cur.fetchall()
             docs[0]["doc_items"] = doc_items
         result["docs"] = docs
     return result
@@ -2565,7 +2627,7 @@ def build_journal_filters(
 
     search_clean = (search or "").strip()
     if search_clean:
-        if doc_type == DOC_TYPE_SUPPLIER:
+        if doc_type == DOC_TYPE_SUPPLIER or doc_type == DOC_TYPE_CUSTOMER:
             search_field = "c.name"
         elif doc_type == DOC_TYPE_PRODUCTION:
             search_field = "o.name"
@@ -2666,6 +2728,134 @@ async def select_receipt_journal(
         items = await cur.fetchall()
         await cur.execute(count_sql, params)
         #print(cur._executed)
+        res = await cur.fetchone()
+        total = res["total"] if res else 0
+
+    return {"total": total, "items": items}
+
+async def select_issue_journal(
+    conn,
+    doc_type: int,
+    date_from: datetime.date | None = None,
+    date_to: datetime.date | None = None,
+    search: str | None = None,
+    page: int = 1,
+    page_size: int = DEFAULT_PAGE_SIZE,
+    stock_id: int | None = None,
+    operation_id: int | None = None,
+) -> dict[str, Any]:
+    conditions, params = build_journal_filters(doc_type, date_from, date_to, search, stock_id, operation_id)
+    where_clause = " AND ".join(conditions)
+    params.update(build_page_params(page, page_size))
+
+    sub_where = ""
+
+    if doc_type == DOC_TYPE_PRODUCTION:
+        sub_conditions = []
+        if "stock_id" in params:
+            sub_conditions.append("dd.stock = %(stock_id)s")   
+        if "operation_id" in params:
+            sub_conditions.append("dd.operation = %(operation_id)s")   
+        if "date_from" in params:
+            sub_conditions.append("dd.doc_date >= %(date_from)s")
+        if "date_to" in params:
+            sub_conditions.append("dd.doc_date < %(date_to)s")
+        if sub_conditions:    
+            sub_where = "WHERE " + " AND ".join(sub_conditions)
+
+        joins = f"""
+            FROM shipment_doc AS d
+            LEFT JOIN (
+                SELECT s.doc_id, s.material,
+                    SUM(s.tare_amount) AS qty,
+                    SUM(s.gross_weight) AS gross_weight,
+                    SUM(s.net_weight)   AS net_weight
+                FROM shipment AS s
+                INNER JOIN shipment_doc AS dd ON dd.id = s.doc_id
+                {sub_where}
+        		GROUP BY s.doc_id, s.material
+            ) g ON g.doc_id = d.id
+            LEFT JOIN material   AS m  ON m.id = g.material
+            LEFT JOIN stock      AS st ON st.id = d.stock_in
+            LEFT JOIN stock      AS sf ON sf.id = d.stock
+            LEFT JOIN companies  AS c  ON c.id = d.customer_id
+            WHERE {where_clause}
+        """
+        count_sql = f"SELECT COUNT(*) AS total {joins}"
+
+        data_sql = f"""
+            SELECT
+                d.id                 AS doc_id,
+                d.doc_number,
+                d.doc_date,
+                c.name               AS customer_name,
+                sf.name              AS stock_name,
+                st.name              AS stock_to_name,
+                g.material           AS material_id,
+                m.material           AS material_name,
+                g.qty,
+                g.gross_weight,
+                g.net_weight
+            {joins}
+            ORDER BY d.doc_date DESC, d.id DESC
+            LIMIT %(page_size)s OFFSET %(offset)s
+        """
+    elif doc_type == DOC_TYPE_CUSTOMER:
+        sub_conditions = []
+        if "stock_id" in params:
+            sub_conditions.append("dd.stock = %(stock_id)s")   
+        if "operation_id" in params:
+            sub_conditions.append("dd.operation = %(operation_id)s")   
+        if "date_from" in params:
+            sub_conditions.append("dd.doc_date >= %(date_from)s")
+        if "date_to" in params:
+            sub_conditions.append("dd.doc_date < %(date_to)s")
+        if sub_conditions:    
+            sub_where = "WHERE " + " AND ".join(sub_conditions)
+
+        joins = f"""
+            FROM production_doc AS d
+            LEFT JOIN (
+                SELECT p.doc_id, p.material,
+                    SUM(p.tare_amount) AS qty,
+                    SUM(p.net_weight)   AS net_weight
+                FROM production AS p
+                INNER JOIN production_doc AS dd ON dd.id = p.doc_id
+                {sub_where}
+        		GROUP BY p.doc_id, p.material
+            ) g ON g.doc_id = d.id
+            LEFT JOIN material   AS m  ON m.id = g.material
+            LEFT JOIN stock      AS sf ON sf.id = d.stock
+            LEFT JOIN operations AS o ON o.id = d.operation
+            WHERE {where_clause}
+        """
+        count_sql = f"SELECT COUNT(*) AS total {joins}"
+
+        data_sql = f"""
+            SELECT
+                d.id                 AS doc_id,
+                d.doc_number,
+                d.production_date    AS doc_date, 
+                d.operation          AS operation_id,
+                o.name               AS operation_name,
+                sf.name              AS stock_name,
+                g.material           AS material_id,
+                m.material           AS material_name,
+                g.qty,
+                g.net_weight
+            {joins}
+            ORDER BY d.production_date DESC, d.id DESC
+            LIMIT %(page_size)s OFFSET %(offset)s
+        """
+    else:
+        raise ValueError(f"search is not supported for doc_type {doc_type}")
+
+    async with conn.cursor() as cur:
+        await cur.execute(data_sql, params)
+        print(cur._executed)
+        items = await cur.fetchall()
+        await cur.execute(count_sql, params)
+        print(cur._executed)
         res = await cur.fetchone()
         total = res["total"] if res else 0
 

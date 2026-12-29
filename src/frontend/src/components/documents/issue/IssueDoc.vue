@@ -37,19 +37,21 @@
         <el-table-column label="Дата" width="100">
           <template #default="{ row }">{{ new Date(row.doc_date).toLocaleDateString('ru-RU') }}</template>
         </el-table-column>
+
         <template v-if="docType === DOC_TYPE_ISSUE_PRODUCTION">
           <el-table-column label="Операция">
-            <template #default="{ row }">{{ row.operation_name ?? '' }}</template>
+            <template #default="{ row }">{{ nameOf('operations', row.operationId) }}</template>
           </el-table-column>
         </template>
         <template v-else>
           <el-table-column label="Покупатель">
-            <template #default="{ row }">{{ row.customer_name ?? '' }}</template>
+            <template #default="{ row }">{{ nameOf('customers', row.customerId) }}</template>
           </el-table-column>
         </template>
         <el-table-column label="Склад">
-          <template #default="{ row }">{{ row.stock_name ?? '' }}</template>
+          <template #default="{ row }">{{ nameOf('warehouses', row.stockId) }}</template>
         </el-table-column>
+        
       </el-table>
     </el-dialog>
 
@@ -276,7 +278,7 @@ const removeSelected = (): void => {
 
 // ---------- загрузка / сохранение ----------
 const opening = ref(false);
-const pickDocs = ref<frontend.IIssueJournalRow[] | null>(null); // null = диалог закрыт
+const pickDocs = ref<frontend.IIssueDoc[] | null>(null); // null = диалог закрыт
 
 const onOpen = async (): Promise<void> => {
   const docNumber = doc.value.docNum.trim();
@@ -284,30 +286,23 @@ const onOpen = async (): Promise<void> => {
     ElMessage.warning('Укажите номер документа');
     return;
   }
-  if (!meta.ready) await meta.load();
+  if (!meta.ready) await meta.load(); // мета нужна для имён в селектах
   if (!meta.ready) {
     ElMessage.error(meta.error ?? 'Справочники не загружены — документ открыть нельзя');
     return;
   }
   opening.value = true;
   try {
-    // отличие от приёмки: fetchIssueDoc ищет только по doc_id,
-    // поэтому поиск по номеру идёт через журнал
-    const page = await api.fetchIssueJournal({
-      doc_type: docType,
-      search: docNumber,
-      page: 1,
-      page_size: 20,
-    });
-    const exact = page.items.filter((r) => r.doc_number === docNumber);
-    const matched = exact.length ? exact : page.items;
+    const res = await api.fetchIssueDocs({ doc_number: docNumber, doc_type: docType });
+
+    const matched = res.docs.filter((d) => d.doc_type === docType);
     if (!matched.length) {
       ElMessage.warning('Документ не найден');
       return;
     }
     if (matched.length === 1) {
       if (!(await confirmDiscard())) return;
-      await loadById(matched[0].doc_id, docType);
+      applyDoc(matched[0]);
       return;
     }
     pickDocs.value = matched;
@@ -324,23 +319,26 @@ const pickOpen = computed({
 });
 
 function applyDoc(d: frontend.IIssueDoc): void {
+  if (d.doc_type !== docType) {
+    ElMessage.warning('Документ другого вида — откройте его в соответствующем журнале');
+    return;
+  }
   const { header, rows: loadedRows } = docToState(d);
   doc.value = header;
   gridRef.value?.clearAll();
   gridRef.value?.appendRows(loadedRows);
-  pickDocs.value = null;
   void nextTick(() => markSaved());
 }
 
-async function loadById(docId: number, docType: number): Promise<void> {
+async function loadById(docId: number): Promise<void> {
   opening.value = true;
   try {
-    const d = await api.fetchIssueDoc({ doc_id: docId, doc_type: docType });
-    if (!d.id) {
+    const res = await api.fetchIssueDocs({ doc_id: docId });
+    if (!res.docs.length) {
       ElMessage.warning('Документ не найден');
       return;
     }
-    applyDoc(d);
+    applyDoc(res.docs[0]);
   } catch (e) {
     ElMessage.error(e instanceof Error ? e.message : 'Ошибка загрузки документа');
   } finally {
@@ -348,11 +346,11 @@ async function loadById(docId: number, docType: number): Promise<void> {
   }
 }
 
-async function onPickRow(row: frontend.IIssueJournalRow): Promise<void> {
+async function onPickRow(d: frontend.IIssueDoc): Promise<void> {
   if (opening.value) return;
   if (!(await confirmDiscard())) return;
   pickOpen.value = false;
-  await loadById(row.doc_id, row.doc_type);
+  await loadById(d.id);
 }
 
 const saving = ref(false);
@@ -379,15 +377,12 @@ const onSave = async (): Promise<void> => {
   }
 };
 
-// --- номер документа по формату операции: только списание на производство ---
-const docNumLoading = ref(false);
 
 async function applyDocNumberByFormat(): Promise<void> {
   if (doc.value.docType !== DOC_TYPE_ISSUE_PRODUCTION) return;
   const opId = props.presetOperationId;
   if (opId == null) return;           // не операторский режим — номер вводят руками
   if (doc.value.id != null) return;   // существующий документ — номер уже есть
-  docNumLoading.value = true;
   try {
     const num = await api.fetchDNMDocNumber(opId);
     // пока летел запрос, номер мог появиться (не перезатираем пользовательский ввод)
@@ -396,7 +391,6 @@ async function applyDocNumberByFormat(): Promise<void> {
     // формат — удобство, а не блокер: не показываем error, номер можно ввести руками
     console.warn('Не удалось получить номер по формату:', e);
   } finally {
-    docNumLoading.value = false;
   }
 }
 
@@ -466,7 +460,7 @@ onMounted(async () => {
     return;
   }
   if (props.docId != null) {
-    await loadById(props.docId, docType);
+    await loadById(props.docId);
   } else {
     startNewDoc(docType);
   }

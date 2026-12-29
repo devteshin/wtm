@@ -19,12 +19,12 @@ from db import (check_user, select_task, select_tasks, change_password, select_m
                 select_receipt_contract_meta, select_receipt_contract_doc, select_receipt_contract_briefs, select_receipt_contract_schedule, save_receipt_contract_doc, create_receipt_contract_nomenclature, delete_receipt_contract_doc,
                 save_receipt_contract_shipment_doc, delete_receipt_contract_shipment_doc, select_receipt_contract_shipment_doc, select_receipt_contract_shipment_meta,
                 select_receipt_operation_materials, select_receipt_material_tare_ranges, select_receipt_journal,
-                select_issue_meta, 
+                select_issue_meta, select_issue_journal, select_issue_docs
                 )
 
 from utils import jsonify
 from db import DocumentExistsError, ItemsExistsError, ItemsConsumptionError, MaterialError, NameConflict
-from db import DOC_TYPE_SUPPLIER, DOC_TYPE_PRODUCTION, DEFAULT_PAGE_SIZE, VALID_DOC_TYPES
+from db import DOC_TYPE_CUSTOMER, DOC_TYPE_SUPPLIER, DOC_TYPE_PRODUCTION, DEFAULT_PAGE_SIZE, VALID_DOC_TYPES
 import json
 import asyncio
 import sqlite3
@@ -365,6 +365,24 @@ async def get_receipt_journal(request: Request):
         rows = await select_receipt_journal(conn, doc_type, date_from, date_to, search, page, page_size, stock_id, operation_id)
     return await jsonify(rows, request)
 
+async def get_issue_journal(request: Request):
+    """GET /issue/journal """
+    doc_type = query_int(request, "doc_type", required=True)          # обязательный
+    if doc_type not in VALID_DOC_TYPES:
+        raise ApiError(400, f"doc_type должен быть {DOC_TYPE_CUSTOMER} или {DOC_TYPE_PRODUCTION}")
+
+    date_from = query_date(request, "date_from")
+    date_to = query_date(request, "date_to")
+    search = (request.query.get("search") or "").strip() or None
+    page = query_int(request, "page", default=1)
+    page_size = query_int(request, "page_size", default=DEFAULT_PAGE_SIZE)
+    stock_id = query_int(request, "stock_id")
+    operation_id = query_int(request, "operation_id")
+
+    async with request.app["db"].acquire() as conn:
+        rows = await select_issue_journal(conn, doc_type, date_from, date_to, search, page, page_size, stock_id, operation_id)
+    return await jsonify(rows, request)
+
 async def get_receipt_docs(request: Request):
     doc_id_raw = request.query.get("doc_id")
     doc_number = request.query.get("doc_number") or None
@@ -384,6 +402,33 @@ async def get_receipt_docs(request: Request):
     try:
         async with request.app["db"].acquire() as conn:
             data = await select_receipt_docs(conn, doc_id, doc_number)
+    except Exception:
+        return await jsonify({"detail": "Внутренняя ошибка сервера"}, request, status=500)
+
+    return await jsonify(data, request)
+
+async def get_issue_docs(request: Request):
+    doc_id_raw = query_int(request, "doc_id", required=True)          # обязательный
+    doc_type = query_int(request, "doc_type", required=True)          # обязательный
+    doc_number = request.query.get("doc_number") or None
+    if doc_type not in VALID_DOC_TYPES:
+        raise ApiError(400, f"doc_type должен быть {DOC_TYPE_CUSTOMER} или {DOC_TYPE_PRODUCTION}")
+
+    doc_id: int | None = None
+    if doc_id_raw is not None:
+        try:
+            doc_id = int(doc_id_raw)
+        except ValueError:
+            return await jsonify({"detail": "doc_id должен быть числом"}, request, status=400)
+        if doc_id <= 0:
+            return await jsonify({"detail": "doc_id должен быть больше нуля"}, request, status=400)
+
+    if doc_id is None and not doc_number:
+        return await jsonify({"detail": "Нужен doc_id или doc_number"}, request, status=400)
+
+    try:
+        async with request.app["db"].acquire() as conn:
+            data = await select_issue_docs(conn, doc_id, doc_type, doc_number)
     except Exception:
         return await jsonify({"detail": "Внутренняя ошибка сервера"}, request, status=500)
 
