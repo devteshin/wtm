@@ -1,3 +1,4 @@
+//src/App.vue
 <template>
   <el-container class="app-shell">
     <el-header v-if="isAuth"><HeaderApp /></el-header>
@@ -5,7 +6,8 @@
       <el-main>
         <router-view v-slot="{ Component }"><component :is="Component" /></router-view>
       </el-main>
-      <DocOverlayHost />
+      <ReceiptOverlayHost />
+      <IssueOverlayHost />
     </div>
   </el-container>
 </template>
@@ -14,7 +16,8 @@
 import HeaderApp from "@/components/HeaderApp.vue";
 import useApplicationStore from "@/store";
 import { storeToRefs} from "pinia";
-import DocOverlayHost from '@/components/documents/receipt/DocOverlayHost.vue';
+import ReceiptOverlayHost from '@/components/documents/receipt/ReceiptOverlayHost.vue';
+import IssueOverlayHost from '@/components/documents/issue/IssueOverlayHost.vue';
 
 const { isAuth } = storeToRefs(useApplicationStore());
 </script>

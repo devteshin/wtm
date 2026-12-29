@@ -1,4 +1,4 @@
-<!-- src/components/documents/receipt/DocOverlayHost.vue -->
+<!-- src/components/documents/receipt/ReceiptOverlayHost.vue -->
 <template>
   <div v-if="ov.open" class="doc-overlay">
 

@@ -12,7 +12,7 @@
 src/components/documents/journal/      — страница журнала документов; журнал операций
   journal.types.ts                     — ReceiptKind ('supplier' | 'production'), типы JournalQuery
 src/components/documents/receipt/
-  DocOverlayHost.vue                   — хост overlay: стор -> пропсы документа
+  ReceiptOverlayHost.vue                   — хост overlay: стор -> пропсы документа
   ReceiptDoc.vue                       — документ (см. гайд документа)
 src/stores/receiptDocOverlay.ts        — состояние overlay (kind, docId, пресеты, lockType)
 src/documents/receipt/receipt.config.ts — headerFields (пер-полевые лочки), columns, validateDoc
@@ -57,7 +57,7 @@ build_journal_filters / select_receipt_journal — db-слой
 ## Пресеты и лочка реквизитов: цепочка из четырёх звеньев
 
 ```
-журнал -> overlay-стор -> DocOverlayHost -> ReceiptDoc -> headerFields -> DocField
+журнал -> overlay-стор -> ReceiptOverlayHost -> ReceiptDoc -> headerFields -> DocField
 ```
 
 1. **Журнал -> стор.** `open({ kind, docId: null, presetOperationId, presetWarehouseId, lockType: true })`.

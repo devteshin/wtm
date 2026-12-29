@@ -4,8 +4,7 @@ import { computed, ref, shallowRef, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import JournalGrid from '@/components/doc-grid/JournalGrid.vue'
-import { issueJournals, type IssueJournalRow } from '../issue/issue.journal'
-import type { IssueJournalQuery } from '../issue/issue.journal'
+import { issueJournals, type IssueJournalRow, type IssueJournalQuery } from '../issue/issue.journal'
 import type { IssueKind } from '../issue/issue.config'
 import { useIssueDocOverlay, type IssueOverlayPresets } from '@/stores/issueDocOverlay'
 import { useIssueMetaStore } from '@/storeIssueMeta'
@@ -15,7 +14,7 @@ const meta = useIssueMetaStore()
 void meta.load()   // идемпотентно: если уже загружена, вернётся сразу
 
 function openDoc(row: IssueJournalRow) {
-  ov.openDoc(kind.value, row.doc_id, operatorPresets.value)
+  ov.openDoc(kind.value, row.docId, operatorPresets.value)
 }
 
 function createDoc() {
@@ -58,7 +57,6 @@ const operatorPresets = computed<IssueOverlayPresets | undefined>(() => {
   return {
     presetOperationId: operatorOpId.value,
     presetWarehouseId: operatorWhId.value,
-    lockType: true,
   };
 })
 
@@ -74,7 +72,9 @@ const operationName = computed(() =>
 const journal = computed(() => issueJournals[kind.value])
 const searchPlaceholder = computed(() => journal.value.searchPlaceholder)
 
-const opId = operatorPresets.value ? operatorOpId.value : null;
+const operationId = computed<number | undefined>(() =>
+  isOperatorMode.value ? (operatorOpId.value ?? undefined) : undefined,
+);
 
 const page = computed(() => Math.max(1, Number(route.query.page) || 1))
 const pageSize = 100
@@ -110,7 +110,6 @@ function updateQuery(patch: Record<string, string | undefined>) {
 }
 
 function setKind(next: IssueKind) {
-  localStorage.setItem('issue-journal-kind', next)
   void router.push({ name: 'issue-journal', params: { kind: next } })
 }
 
@@ -130,7 +129,7 @@ async function load() {
     dateFrom: dateFrom.value || undefined,
     dateTo: dateTo.value || undefined,
     warehouseId: warehouseId.value ?? undefined,          // склад-отправитель
-    operationId: opId ?? undefined,         // только в операторском режиме
+    operationId: operationId.value,                // только в операторском режиме
   }
 
   try {
@@ -165,7 +164,7 @@ watch(
 
 /** журнал под оверлеем: перечитать данные, если документ сохраняли */
 watch(
-  () => ov.kind,
+  () => ov.open,
   (o, was) => {
     if (was && !o) {
       if (ov.savedKind === kind.value) void load()
@@ -173,6 +172,7 @@ watch(
     }
   },
 )
+
 </script>
 
 <template>

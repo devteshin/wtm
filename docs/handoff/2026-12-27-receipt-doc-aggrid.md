@@ -143,7 +143,7 @@ SeriesFillPanel.vue:
 `2026-12-27-receipt-journal.md`. Ниже — только правки этого документа.
 
 ReceiptDoc больше не «роутится как страница» (карта файлов выше): он монтируется в overlay
-из DocOverlayHost.vue и получает пресеты пропсами. Пункт карты файлов поправить при следующей
+из ReceiptOverlayHost.vue и получает пресеты пропсами. Пункт карты файлов поправить при следующей
 ревизии.
 
 - ReceiptDoc принимает props `lockType` / `presetOperationId` / `presetWarehouseId`; пресеты

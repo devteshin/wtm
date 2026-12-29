@@ -140,7 +140,12 @@ const routes: Array<RouteRecordRaw> = [
     {
         path: "/receipts/journal/:kind(supplier|production)?",
         name: "receipt-journal",
-        component: () => import("@/components/documents/journal/DocumentJournalPage.vue"),
+        component: () => import("@/components/documents/journal/ReceiptJournalPage.vue"),
+    },
+    {
+        path: "/issues/journal/:kind(customer|production)?",
+        name: "issue-journal",
+        component: () => import("@/components/documents/journal/IssueJournalPage.vue"),
     },
     
     {

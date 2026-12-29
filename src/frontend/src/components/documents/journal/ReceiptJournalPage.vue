@@ -1,4 +1,4 @@
-// src/components/documents/journal/DocumentJournalPage.vue
+// src/components/documents/journal/ReceiptJournalPage.vue
 <script setup lang="ts">
 import { computed, ref, shallowRef, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
@@ -74,7 +74,9 @@ const journal = computed(() => receiptJournals[kind.value])
 const searchPlaceholder = computed(() => journal.value.searchPlaceholder)
 
 
-const opId = operatorPresets.value ? operatorOpId.value : null;
+const operationId = computed<number | undefined>(() =>
+  isOperatorMode.value ? (operatorOpId.value ?? undefined) : undefined,
+);
 
 const page = computed(() => Math.max(1, Number(route.query.page) || 1))
 const pageSize = 100
@@ -111,7 +113,6 @@ function updateQuery(patch: Record<string, string | undefined>) {
 }
 
 function setKind(next: ReceiptKind) {
-  localStorage.setItem('receipt-journal-kind', next)
   void router.push({ name: 'receipt-journal', params: { kind: next } })
 }
 
@@ -131,7 +132,7 @@ async function load() {
     dateFrom: dateFrom.value || undefined,
     dateTo: dateTo.value || undefined,
     warehouseId: warehouseId.value ?? undefined,          // склад-получатель
-    operationId: opId ?? undefined,         // только в операторском режиме    
+    operationId: operationId.value,         // только в операторском режиме    
   }
 
   try {

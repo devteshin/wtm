@@ -99,7 +99,7 @@ const props = defineProps<{
 }>();
 
 const emit = defineEmits<{
-  (e: 'closed', targetKind?: IssueKind): void;
+  (e: 'closed'): void;
   (e: 'saved', kind: IssueKind): void;
 }>();
 
