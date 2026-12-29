@@ -1,83 +1,136 @@
 // src/components/documents/issue/issue.journal.ts
 import type { ColDef } from 'ag-grid-community';
+import type {
+  JournalKind,
+  JournalPage,
+  JournalRowBase,
+  IssueKind,
+  JournalQuery,
+} from '../journal/journal.types';
+import { formatTwoDecimal } from '@/utils/numberFormat';
 import useApplicationStore from '@/store';
-import { kindToType, type IssueKind } from './issue.config';
+import { kindToType } from './issue.config';
 
-export interface IssueJournalQuery {
-  kind: IssueKind;
-  page: number;
-  pageSize: number;
-  search?: string;
-  dateFrom?: string;
-  dateTo?: string;
-  warehouseId?: number;   // склад-отправитель
-  operationId?: number;   // только операторский режим
-}
+export type IssueJournalQuery = JournalQuery<IssueKind>;
 
-export type IssueJournalRow = frontend.IIssueJournalRow;
+export type IssueJournalRow = JournalRowBase & {
+  operationName: string | null;
+  customerName: string | null;
+  stockName: string | null;      // склад-отправитель (общий для обоих видов)
+  stockToName: string | null;    // склад-получатель (только отгрузка)
+  materialId: number | null;
+  materialName: string | null;
+  qty: number | null;
+  gross: number | null;
+  net: number | null;
+};
 
-const getApi = () => useApplicationStore().api;
+const money = ({ value }: { value: number | null }): string =>
+  value == null ? '' : formatTwoDecimal(value);
 
-const dash = (v: unknown): string => (v == null ? '—' : String(v));
-const num = (v: unknown): string =>
-  v == null ? '—' : new Intl.NumberFormat('ru-RU', { minimumFractionDigits: 2 }).format(Number(v));
-const dateFmt = (v: string | null): string => (v ? new Date(v).toLocaleDateString('ru-RU') : '');
-
-const baseColumns: ColDef[] = [
-  { field: 'doc_number', headerName: 'Номер', width: 140 },
-  { field: 'doc_date', headerName: 'Дата', width: 110, valueFormatter: (p) => dateFmt(p.value as string | null) },
+/** колонки, одинаковые для обоих видов */
+const sharedColumns: ColDef<IssueJournalRow>[] = [
+  {
+    field: 'docDate',
+    headerName: 'Дата',
+    width: 115,
+    valueFormatter: ({ value }) => (value ? new Date(value).toLocaleDateString('ru-RU') : ''),
+  },
+  {
+    field: 'docNumber',
+    headerName: 'Номер',
+    width: 150,
+    cellClass: 'journal-doc-number',
+  },
+  {
+    field: 'stockName',
+    headerName: 'Склад',
+    width: 160,
+  },
+  {
+    field: 'materialName',
+    headerName: 'Материал',
+    flex: 1,
+    minWidth: 200,
+  },
+  {
+    field: 'qty',
+    headerName: 'Кол-во',
+    width: 100,
+    type: 'numericColumn',
+    valueFormatter: money,
+  },
+  {
+    field: 'net',
+    headerName: 'Нетто',
+    width: 130,
+    type: 'numericColumn',
+    valueFormatter: money,
+  },
 ];
 
-const materialColumns: ColDef[] = [
-  { field: 'material_name', headerName: 'Материал', flex: 3, minWidth: 240,
-    valueFormatter: (p) => dash(p.value) },
-  { field: 'qty', headerName: 'Кол-во', width: 90, valueFormatter: (p) => dash(p.value) },
-  { field: 'net_weight', headerName: 'Нетто', width: 110, valueFormatter: (p) => num(p.value) },
+/** колонки только для списания на производство */
+const productionColumns: ColDef<IssueJournalRow>[] = [
+  ...sharedColumns.slice(0, 2),   // Дата, Номер
+  { field: 'operationName', headerName: 'Операция', flex: 1, minWidth: 220 },
+  ...sharedColumns.slice(2),      // Склад, Материал, Кол-во, Нетто
 ];
 
-async function fetchPage(q: IssueJournalQuery): Promise<{ items: IssueJournalRow[]; total: number }> {
-  const page = await getApi().fetchIssueJournal({
-    doc_type: kindToType[q.kind],
-    page: q.page,
-    page_size: q.pageSize,
-    search: q.search,
-    date_from: q.dateFrom,
-    date_to: q.dateTo,
-    stock_id: q.warehouseId,
-    operation_id: q.kind === 'production' ? q.operationId : undefined,
+/** колонки только для отгрузки покупателю */
+const customerColumns: ColDef<IssueJournalRow>[] = [
+  ...sharedColumns.slice(0, 2),
+  { field: 'customerName', headerName: 'Покупатель', flex: 1, minWidth: 220 },
+  { field: 'stockToName', headerName: 'Склад-получатель', width: 170 },
+  { field: 'gross', headerName: 'Брутто', width: 130, type: 'numericColumn', valueFormatter: money },
+  ...sharedColumns.slice(2),
+];
+
+async function fetchRealPage(query: IssueJournalQuery): Promise<JournalPage<IssueJournalRow>> {
+  const api = useApplicationStore().api;   // стор — внутри вызова, не на уровне модуля
+
+  const res = await api.fetchIssueJournal({
+    doc_type: kindToType[query.kind],
+    date_from: query.dateFrom,
+    date_to: query.dateTo,
+    search: query.search,
+    page: query.page,
+    page_size: query.pageSize,
+    stock_id: query.warehouseId,
+    operation_id: query.operationId,
   });
-  return { items: page.items, total: page.total };
+
+  const items = res.items.map((d) => ({
+    docId: d.doc_id,
+    docNumber: d.doc_number,
+    docDate: d.doc_date,
+    operationName: d.operation_name,
+    customerName: d.customer_name,        // в SQL была опечатка customet_name — поправить там
+    stockName: d.stock_name,
+    stockToName: d.stock_to_name,
+    materialId: d.material_id,
+    materialName: d.material_name,
+    qty: d.qty,
+    gross: d.gross_weight,
+    net: d.net_weight,
+  }));
+  return { total: res.total, items };
 }
 
-export const issueJournals: Record<IssueKind, {
-  kind: IssueKind;
-  title: string;
-  searchPlaceholder: string;
-  columns: ColDef[];
-  fetchPage: (q: IssueJournalQuery) => Promise<{ items: IssueJournalRow[]; total: number }>;
-}> = {
+export const issueJournals: Record<IssueKind, JournalKind<IssueJournalRow, IssueKind>> = {
   production: {
     kind: 'production',
     title: 'Списание на производство',
-    searchPlaceholder: 'Поиск по номеру документа',
-    columns: [...baseColumns,
-      { field: 'operation_name', headerName: 'Операция', flex: 2, valueFormatter: (p) => dash(p.value) },
-      { field: 'stock_name', headerName: 'Склад', flex: 1, valueFormatter: (p) => dash(p.value) },
-      ...materialColumns,
-    ],
-    fetchPage,
+    createLabel: 'Списание на производство',
+    searchPlaceholder: 'Номер, операция или материал',
+    columns: productionColumns,
+    fetchPage: fetchRealPage,
   },
   customer: {
     kind: 'customer',
     title: 'Отгрузка покупателю',
-    searchPlaceholder: 'Поиск по номеру документа',
-    columns: [...baseColumns,
-      { field: 'customer_name', headerName: 'Покупатель', flex: 2, valueFormatter: (p) => dash(p.value) },
-      { field: 'stock_name', headerName: 'Склад-отправитель', flex: 1, valueFormatter: (p) => dash(p.value) },
-      { field: 'stock_to_name', headerName: 'Склад-получатель', flex: 1, valueFormatter: (p) => dash(p.value) },
-      { field: 'gross_weight', headerName: 'Брутто', width: 110, valueFormatter: (p) => num(p.value) },
-      ...materialColumns,
-    ],
-    fetchPage,
+    createLabel: 'Отгрузка покупателю',
+    searchPlaceholder: 'Номер, покупатель или материал',
+    columns: customerColumns,
+    fetchPage: fetchRealPage,
   },
 };

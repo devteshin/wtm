@@ -1,8 +1,8 @@
-//src/components/documents/journal/journal.types.ts
-
+// src/components/documents/journal/journal.types.ts
 import type { ColDef } from 'ag-grid-community'
 
 export type ReceiptKind = 'supplier' | 'production'
+export type IssueKind = 'customer' | 'production'
 
 export interface JournalRowBase {
   docId: number
@@ -10,14 +10,15 @@ export interface JournalRowBase {
   docDate: string // ISO, сортировка на бэкенде
 }
 
-export interface JournalQuery {
-  kind: ReceiptKind;
+/** kind — сегмент пути внутри своего семейства (receipt / issue) */
+export interface JournalQuery<K = ReceiptKind> {
+  kind: K;
   page: number;
   pageSize: number;
   search?: string;
   dateFrom?: string;
   dateTo?: string;
-  /** фильтр по складу-получателю; отсутствует — без фильтра */
+  /** receipt: склад-получатель; issue: склад-отправитель */
   warehouseId?: number;
   /** фильтр по операции (операторский режим); отсутствует — без фильтра */
   operationId?: number;
@@ -28,11 +29,14 @@ export interface JournalPage<T extends JournalRowBase> {
   total: number
 }
 
-export interface JournalKind<T extends JournalRowBase = JournalRowBase> {
-  kind: ReceiptKind
+export interface JournalKind<
+  T extends JournalRowBase = JournalRowBase,
+  K extends string = ReceiptKind,
+> {
+  kind: K
   title: string
   createLabel: string
   searchPlaceholder: string;
   columns: ColDef<T>[]
-  fetchPage(query: JournalQuery): Promise<JournalPage<T>>
+  fetchPage(query: JournalQuery<K>): Promise<JournalPage<T>>
 }

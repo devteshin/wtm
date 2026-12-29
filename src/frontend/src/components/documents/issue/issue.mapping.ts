@@ -1,61 +1,84 @@
-import type { IssueDocData, IssueRow } from './issue.config';
-import { DOC_TYPE_ISSUE_PRODUCTION, DOC_TYPE_ISSUE_SHIPMENT, type IssueDocType } from './issue.config';
+// src/components/documents/issue/issue.mapping.ts
+import {
+  DOC_TYPE_ISSUE_PRODUCTION, DOC_TYPE_ISSUE_SHIPMENT,
+  emptyRow, nextRowId,
+  type IssueDocData, type IssueDocType, type IssueRow,
+} from './issue.config';
 
-// тот же источник локальных id, что и emptyRow: id сквозной,
-// чтобы loaded-строки не пересекались со строками, добавленными мастером подбора
-let rowSeq = 0;
+export function docToState(doc: frontend.IIssueDoc): {
+  header: IssueDocData;
+  rows: IssueRow[];
+} {
+  // нормализация: doc_type из API может прийти строкой
+  const docType = Number(doc.doc_type) === DOC_TYPE_ISSUE_PRODUCTION
+    ? DOC_TYPE_ISSUE_PRODUCTION
+    : DOC_TYPE_ISSUE_SHIPMENT;
 
-export function docToState(d: frontend.IIssueDoc): { header: IssueDocData; rows: IssueRow[] } {
-  return {
-    header: {
-      id: d.id,
-      docType: d.doc_type as IssueDocType,
-      docNum: d.doc_number ?? '',
-      docDate: d.doc_date ?? '',
-      operationId: d.operation_id ?? null,
-      stockId: d.stock ?? null,
-      customerId: d.customer_id ?? null,
-      stockToId: d.stock_to ?? null,
-      carNumber: d.car_number ?? '',
-      carBrand: d.car_brand ?? '',
-      carDriver: d.car_driver ?? '',
-    },
-    rows: (d.doc_items ?? []).map((r) => ({
-      id: ++rowSeq,
-      material: r.material_id,
-      tare: r.tare_id,
-      qty: r.qty ?? null,
-      gross: r.gross_weight ?? null,
-      net: r.net_weight ?? null,
-      materialName: r.material_name ?? '',
-      tareMark: r.tare_mark ?? '',
-      materialMarkGroup: r.material_mark_group ?? '',
-    })),
+  const header: IssueDocData = {
+    id: doc.id,                   // маркер «существующий документ» для следующего сохранения
+    docType,
+    docNum: doc.doc_number ?? '',
+    docDate: (doc.doc_date ?? '').slice(0, 10),
+    customerId: doc.customer_id || null,
+    stockId: doc.stock || null,
+    stockToId: doc.stock_to || null,
+    operationId: doc.operation_id || null,
+    carNumber: doc.car_number ?? '',
+    carBrand: doc.car_brand ?? '',
+    carDriver: doc.car_driver ?? '',
   };
+
+  const rows = (doc.doc_items ?? []).map((item) => {
+    const row = emptyRow();       // id выдаёт единый счётчик конфига
+    row.material = item.material_id || null;
+    row.materialName = item.material_name ?? null;
+    row.tare = item.tare_id || null;
+    row.qty = item.qty ?? null;
+    row.gross = item.gross_weight ?? null;
+    row.net = item.net_weight ?? null;
+    row.tareMark = item.tare_mark ?? null;
+    row.materialMarkGroup = item.material_mark_group ?? null;
+    return row;
+  });
+
+  return { header, rows };
 }
 
+/** Строка с хотя бы одним заполненным реквизитом. Валидация заменит этот фильтр. */
+export const isFilledRow = (r: IssueRow): boolean =>
+  (r.tare ?? 0) !== 0 ||
+  (r.qty ?? 0) !== 0 ||
+  (r.gross ?? 0) !== 0 ||
+  (r.net ?? 0) !== 0 ||
+  r.material !== null;
+
+/** Зеркально docToState: состояние → payload для POST /issue/save.
+    Граница данных: 0 = «не задано» на бэкенде, обязательные числа строк ?? 0 —
+    до валидации. Имена справочников в payload не нужны: процедуры хранят только id. */
 export function stateToPayload(
   header: IssueDocData,
   rows: IssueRow[],
 ): frontend.IIssueSavePayload {
+  const payloadRows: frontend.IIssueRowSave[] = rows.filter(isFilledRow).map((r) => ({
+    material_id: r.material ?? null,
+    tare_id: r.tare ?? 0,
+    qty: r.qty ?? 0,
+    gross_weight: r.gross ?? 0,
+    net_weight: r.net ?? 0,
+  }));
+
   return {
-    doc_id: header.id ?? undefined,
+    doc_id: header.id,                          // undefined → бэкенд знает: новый документ
     doc_type: header.docType,
     doc_number: header.docNum.trim(),
     doc_date: header.docDate,
-    stock: header.stockId,
-    operation_id: header.docType === DOC_TYPE_ISSUE_PRODUCTION ? header.operationId : null,
-    customer_id: header.docType === DOC_TYPE_ISSUE_SHIPMENT ? header.customerId : null,
-    stock_to: header.docType === DOC_TYPE_ISSUE_SHIPMENT ? header.stockToId : null,
+    stock: header.stockId ?? 0,
+    operation_id: header.docType === DOC_TYPE_ISSUE_PRODUCTION ? header.operationId ?? 0 : 0,
+    customer_id: header.docType === DOC_TYPE_ISSUE_SHIPMENT ? header.customerId ?? 0 : 0,
+    stock_to: header.docType === DOC_TYPE_ISSUE_SHIPMENT ? header.stockToId ?? 0 : 0,
     car_number: header.carNumber.trim() || null,
     car_brand: header.carBrand.trim() || null,
     car_driver: header.carDriver.trim() || null,
-    rows: rows.map((r) => ({
-      material_id: r.material,
-      tare_id: r.tare,
-      qty: r.qty,
-      gross_weight: r.gross,
-      net_weight: r.net,
-    })),
+    rows: payloadRows,
   };
 }

@@ -1236,7 +1236,7 @@ class ClientAPI {
         return this.request<frontend.IIssueJournalPage>(`${BASE_URL}/issue/journal?${p.toString()}`);
     }
 
-    async fetchIssueDoc(query: { doc_id: number }): Promise<frontend.IIssueDoc> {
+    async fetchIssueDoc(query: { doc_id: number, doc_type: number }): Promise<frontend.IIssueDoc> {
         const p = new URLSearchParams({ doc_id: String(query.doc_id) });
         return this.request<frontend.IIssueDoc>(`${BASE_URL}/issue/doc?${p.toString()}`);
     }

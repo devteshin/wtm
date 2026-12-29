@@ -37,8 +37,30 @@
         <el-table-column label="Дата" width="100">
           <template #default="{ row }">{{ new Date(row.doc_date).toLocaleDateString('ru-RU') }}</template>
         </el-table-column>
-        <!-- колонки зависят от вида — см. issueJournalColumns ниже -->
+        <template v-if="docType === DOC_TYPE_ISSUE_PRODUCTION">
+          <el-table-column label="Операция">
+            <template #default="{ row }">{{ row.operation_name ?? '' }}</template>
+          </el-table-column>
+        </template>
+        <template v-else>
+          <el-table-column label="Покупатель">
+            <template #default="{ row }">{{ row.customer_name ?? '' }}</template>
+          </el-table-column>
+        </template>
+        <el-table-column label="Склад">
+          <template #default="{ row }">{{ row.stock_name ?? '' }}</template>
+        </el-table-column>
       </el-table>
+    </el-dialog>
+
+    <!-- создание материала из редактора ячейки -->
+    <el-dialog :model-value="createDialogOpen" :title="createKinds[createKind].title" width="420px"
+              @update:model-value="(v: boolean) => { if (!v) finishCreate(null); }">
+      <el-input v-model="createName" placeholder="Наименование" @keyup.enter="onConfirmCreate" />
+      <template #footer>
+        <el-button @click="finishCreate(null)">Отмена</el-button>
+        <el-button type="primary" :loading="creating" @click="onConfirmCreate">Создать</el-button>
+      </template>
     </el-dialog>
   </div>
 </template>
@@ -51,21 +73,20 @@ import DocGrid from '@/components/doc-grid/DocGrid.vue';
 import DocHeaderForm from '@/components/doc/DocHeaderForm.vue';
 import DocTableToolbar from '@/components/doc-grid/DocTableToolbar.vue';
 import {
-  columns, headerFields, emptyRow, createDoc, validateDoc,
+  columns, headerFields, emptyRow, createDoc, validateDoc, nameOf,
   kindToType, kindOfType, DOC_TYPE_ISSUE_PRODUCTION,
-  type IssueDocType,
+  type IssueRow, type IssueDocData, type IssueDocType,
 } from './issue.config';
 import { docToState, stateToPayload } from './issue.mapping';
-import type { IssueRow, IssueDocData } from './issue.config';
-import type { IssueKind } from './issue.config';
-import type { DocGridApi, CreateOptionFn } from '@/components/doc-grid/types';
+import type { DocGridApi, CreateOptionContext, CreateOptionFn } from '@/components/doc-grid/types';
 import { provide } from 'vue';
 import { DOC_OPTIONS } from '@/components/doc/options';
-import { useReceiptMetaStore, type MetaKey } from '@/storeReceiptMeta.js';
+import { useIssueMetaStore, type IssueMetaKey } from '@/storeIssueMeta.js';
 import useApplicationStore from '@/store';
-import type { ApiRequestError } from '@/api';
+import { ApiRequestError } from '@/api';
+import type { IssueKind } from './issue.config';
 
-const meta = useReceiptMetaStore();
+const meta = useIssueMetaStore();
 const appStore = useApplicationStore();
 const api = appStore.api;
 
@@ -91,42 +112,144 @@ const doc = ref<IssueDocData>({
 });
 
 const fields = computed(() => headerFields(doc.value, {
-  lockType: props.lockType,
-  // в операторском режиме обе реквизиты — пресет; в обычном поле живо
   lockOperation: props.presetOperationId != null,
   lockStock: props.presetWarehouseId != null,
+  onCreateOperation: (name) => runCreate('operation', name, () => {}),
 }));
 const cols = computed(() => columns(doc.value.docType));
 
-provide(DOC_OPTIONS, (key) => meta.options(key as MetaKey));
+provide(DOC_OPTIONS, (key) => meta.options(key as IssueMetaKey));
 
-// ---------- табличная часть ----------
+// ---------- табличная часть: зеркало DocGrid через v-model ----------
 const rows = ref<IssueRow[]>([]);
 const gridRef = ref<DocGridApi<IssueRow> | null>(null);
 
+// ---------- итоги: предметная часть, DocGrid только рисует ----------
 const totalsRow = ref({ materialKind: 'Количество: 0', gross: 0, net: 0 });
 
+const onCellChanged = (info: CellValueChangedEvent): void => {
+  const field = info.colDef.field ?? info.colDef.colId;
+  if (field === 'material') {
+    const r = info.data as IssueRow;
+    r.materialName = r.material != null ? nameOf('materials', r.material) : null;
+  }
+  recomputeTotals();
+};
+
 const recomputeTotals = (): void => {
-  let gross = 0, net = 0, count = 0;
+  let gross = 0, net = 0;
   for (const r of rows.value) {
-    count += 1;
     gross += r.gross ?? 0;
     net += r.net ?? 0;
   }
   totalsRow.value = {
-    materialKind: `Количество: ${count}`,
-    gross: doc.value.docType === DOC_TYPE_ISSUE_PRODUCTION ? 0 : gross,
-    net,
+    materialKind: `Количество: ${rows.value.length}`,
+    gross, net,
   };
 };
 
-const onCellChanged = (_info: CellValueChangedEvent): void => recomputeTotals();
+watch(rows, recomputeTotals);   // структурные изменения (update:rows)
+                                // правки ячеек (в т.ч. протягивание) приходят @cell-changed
 
-watch(rows, recomputeTotals);
+// --- создание материала из редактора ячейки: перенос из приёмки ---
 
-// ---------- создание материала из редактора ячейки: переносится из приёмки как есть ----------
-const createOption: CreateOptionFn = (name, ctx) => {
-  // тело — копия createOption из ReceiptDoc (runCreate → диалог → api.createMaterial)
+type CreateKind = 'material' | 'operation';
+
+const createKinds: Record<CreateKind, {
+  title: string;
+  options: () => { id: number; name: string }[];
+  add: (id: number, name: string) => void;
+  create: (name: string) => Promise<number>;
+}> = {
+  material: {
+    title: 'Новый материал',
+    options: () => meta.options('materials'),
+    add: (id, name) => meta.addMaterial({ id, name }),
+    create: (name) => api.createMaterial({ name }),
+  },
+  operation: {
+    title: 'Новая операция',
+    options: () => meta.options('operations'),
+    add: (id, name) => meta.addOperation({ id, name }),
+    create: (name) => api.createOperation({ name }),
+  },
+};
+
+const createDialogOpen = ref(false);
+const creating = ref(false);
+const createKind = ref<CreateKind>('material');
+const createName = ref('');
+let createApply: ((id: number) => void) | null = null;
+let createResolve: ((id: number | null) => void) | null = null;
+
+const normalizeName = (s: string): string => s.trim().replace(/\s+/g, ' ').toLowerCase();
+
+/** дубликат → подстановка; иначе диалог → API → справочник → поле. Резолвится id или null */
+function runCreate(kind: CreateKind, name: string,
+                   apply: (id: number) => void): Promise<number | null> {
+  const clean = name.trim();
+  if (!clean) return Promise.resolve(null);
+  const cfg = createKinds[kind];
+  const dup = cfg.options().find((o) => normalizeName(o.name) === normalizeName(clean));
+  if (dup) {
+    ElMessage.info(`«${dup.name}» уже есть в справочнике — подставлено`);
+    apply(dup.id);
+    return Promise.resolve(dup.id);
+  }
+  createKind.value = kind;
+  createName.value = clean;
+  createApply = apply;
+  return new Promise((resolve) => {
+    createResolve = resolve;
+    createDialogOpen.value = true;
+  });
+}
+
+async function onConfirmCreate(): Promise<void> {
+  const name = createName.value.trim();
+  if (!name) { ElMessage.warning('Укажите наименование'); return; }
+  const cfg = createKinds[createKind.value];
+
+  const dup = cfg.options().find((o) => normalizeName(o.name) === normalizeName(name));
+  if (dup) {
+    ElMessage.info(`«${dup.name}» уже есть в справочнике — подставлено`);
+    createApply?.(dup.id);
+    finishCreate(dup.id);
+    return;
+  }
+
+  creating.value = true;
+  try {
+    const id = await cfg.create(name);
+    cfg.add(id, name);
+    createApply?.(id);
+    finishCreate(id);
+  } catch (e) {
+      console.error('Ошибка создания:', e);
+      if (e instanceof ApiRequestError && e.status === 409) {
+          ElMessage.warning(e.message);   // имя занято — остаёмся в диалоге
+          return;
+      }
+      ElMessage.error(e instanceof Error ? e.message : 'Не удалось создать запись');
+  } finally {
+    creating.value = false;
+  }
+}
+
+/** закрытие диалога в любом сценарии — отдаём результат ожидавшей стороне */
+function finishCreate(id: number | null): void {
+  const resolve = createResolve;
+  createResolve = null;
+  createApply = null;
+  createDialogOpen.value = false;
+  resolve?.(id);
+}
+
+const createOption: CreateOptionFn = (name, ctx: CreateOptionContext) => {
+  void runCreate('material', name, (id) => {
+    const node = gridRef.value?.getApi()?.getRowNode(ctx.rowId);
+    if (node) gridRef.value?.setCellValue(ctx.rowId, ctx.colId, id);
+  });
 };
 
 const addRowAndFocus = (): void => {
@@ -147,90 +270,76 @@ const fillDown = (): void => {
   }
 };
 
-const removeSelected = (): void => gridRef.value?.removeSelectedRows();
+const removeSelected = (): void => {
+  gridRef.value?.removeSelectedRows();
+};
 
 // ---------- загрузка / сохранение ----------
 const opening = ref(false);
-const pickDocs = ref<frontend.IIssueJournalRow[] | null>(null);
+const pickDocs = ref<frontend.IIssueJournalRow[] | null>(null); // null = диалог закрыт
 
 const onOpen = async (): Promise<void> => {
-  const num = doc.value.docNum.trim();
-  if (!num) {
-    ElMessage.info('Введите номер документа');
+  const docNumber = doc.value.docNum.trim();
+  if (!docNumber) {
+    ElMessage.warning('Укажите номер документа');
     return;
   }
+  if (!meta.ready) await meta.load();
+  if (!meta.ready) {
+    ElMessage.error(meta.error ?? 'Справочники не загружены — документ открыть нельзя');
+    return;
+  }
+  opening.value = true;
   try {
+    // отличие от приёмки: fetchIssueDoc ищет только по doc_id,
+    // поэтому поиск по номеру идёт через журнал
     const page = await api.fetchIssueJournal({
       doc_type: docType,
-      search: num,
+      search: docNumber,
       page: 1,
       page_size: 20,
     });
-    const exact = page.items.filter((r) => r.doc_number === num);
-    if (exact.length === 1) {
-      await loadById(exact[0].doc_id);
+    const exact = page.items.filter((r) => r.doc_number === docNumber);
+    const matched = exact.length ? exact : page.items;
+    if (!matched.length) {
+      ElMessage.warning('Документ не найден');
       return;
     }
-    pickDocs.value = exact.length ? exact : page.items;   // точных нет — покажем похожие
-    pickOpen.value = true;
+    if (matched.length === 1) {
+      if (!(await confirmDiscard())) return;
+      await loadById(matched[0].doc_id, docType);
+      return;
+    }
+    pickDocs.value = matched;
   } catch (e) {
-    ElMessage.error(e instanceof Error ? e.message : 'Ошибка поиска документа');
-  }
-};
-
-const onPickRow = async (row: frontend.IIssueJournalRow): Promise<void> => {
-  pickOpen.value = false;
-  await loadById(row.doc_id);
-};
-
-// ---------- Очистить: новый документ, с защитой несохранённых правок ----------
-const onClear = async (): Promise<void> => {
-  if (isDirty.value && !(await confirmDiscard())) return;
-  startNewDoc(docType);
-};
-
-// ---------- Удалить: подтверждение + DELETE ----------
-const deleting = ref(false);
-
-const onDeleteDoc = async (): Promise<void> => {
-  if (doc.value.id == null) return;   // черновик нечего удалять — кнопка и так спрятана (см. ниже)
-  try {
-    await ElMessageBox.confirm(
-      `Удалить документ № ${doc.value.docNum}?`,
-      'Удаление документа',
-      { confirmButtonText: 'Удалить', cancelButtonText: 'Отмена', type: 'warning' },
-    );
-  } catch {
-    return;
-  }
-  deleting.value = true;
-  try {
-    await api.deleteIssueDoc({ doc_id: doc.value.id });
-    ElMessage.success('Документ удалён');
-    emit('saved', kindOfType[doc.value.docType]);   // журнал перечитает данные
-    onBackToJournal();
-  } catch (e) {
-    ElMessage.error(e instanceof Error ? e.message : 'Не удалось удалить документ');
+    ElMessage.error(e instanceof Error ? e.message : 'Ошибка загрузки документа');
   } finally {
-    deleting.value = false;
+    opening.value = false;
   }
 };
 
-
+const pickOpen = computed({
+  get: () => pickDocs.value !== null,
+  set: (v: boolean) => { if (!v) pickDocs.value = null; },
+});
 
 function applyDoc(d: frontend.IIssueDoc): void {
   const { header, rows: loadedRows } = docToState(d);
   doc.value = header;
   gridRef.value?.clearAll();
   gridRef.value?.appendRows(loadedRows);
+  pickDocs.value = null;
   void nextTick(() => markSaved());
 }
 
-async function loadById(docId: number): Promise<void> {
+async function loadById(docId: number, docType: number): Promise<void> {
   opening.value = true;
   try {
-    const d = await api.fetchIssueDoc({ doc_id: docId });
-    if (!d.id) { ElMessage.warning('Документ не найден'); return; }
+    const d = await api.fetchIssueDoc({ doc_id: docId, doc_type: docType });
+    if (!d.id) {
+      ElMessage.warning('Документ не найден');
+      return;
+    }
     applyDoc(d);
   } catch (e) {
     ElMessage.error(e instanceof Error ? e.message : 'Ошибка загрузки документа');
@@ -239,10 +348,17 @@ async function loadById(docId: number): Promise<void> {
   }
 }
 
+async function onPickRow(row: frontend.IIssueJournalRow): Promise<void> {
+  if (opening.value) return;
+  if (!(await confirmDiscard())) return;
+  pickOpen.value = false;
+  await loadById(row.doc_id, row.doc_type);
+}
+
 const saving = ref(false);
 
 const onSave = async (): Promise<void> => {
-  if (saving.value) return;
+  if (saving.value) return;                       // защита от двойного клика
   const errors = validateDoc(doc.value, rows.value);
   if (errors.length) {
     ElMessage.error(errors[0]);
@@ -256,67 +372,101 @@ const onSave = async (): Promise<void> => {
     emit('saved', kindOfType[doc.value.docType]);
     ElMessage.success('Документ сохранён');
   } catch (e) {
-    // 409 от бэкенда = «тара не в остатках / уже списана» — показываем как есть
+    // 409 от бэкенда = «тара не в остатках / уже списана» — покажем как есть
     ElMessage.error(e instanceof Error ? e.message : 'Ошибка сохранения документа');
   } finally {
     saving.value = false;
   }
 };
 
-// ---------- новый документ + номер по DNM-формату (только production) ----------
+// --- номер документа по формату операции: только списание на производство ---
+const docNumLoading = ref(false);
+
+async function applyDocNumberByFormat(): Promise<void> {
+  if (doc.value.docType !== DOC_TYPE_ISSUE_PRODUCTION) return;
+  const opId = props.presetOperationId;
+  if (opId == null) return;           // не операторский режим — номер вводят руками
+  if (doc.value.id != null) return;   // существующий документ — номер уже есть
+  docNumLoading.value = true;
+  try {
+    const num = await api.fetchDNMDocNumber(opId);
+    // пока летел запрос, номер мог появиться (не перезатираем пользовательский ввод)
+    if (!doc.value.docNum.trim()) doc.value.docNum = num;
+  } catch (e) {
+    // формат — удобство, а не блокер: не показываем error, номер можно ввести руками
+    console.warn('Не удалось получить номер по формату:', e);
+  } finally {
+    docNumLoading.value = false;
+  }
+}
+
 function startNewDoc(type: IssueDocType): void {
+  gridRef.value?.clearAll();
   doc.value = {
     ...createDoc(type),
     operationId: props.presetOperationId ?? null,
     stockId: props.presetWarehouseId ?? null,
   };
   void nextTick(() => markSaved());
-  void applyDocNumberByFormat();
+  void applyDocNumberByFormat();   // новый документ в операторском режиме — номер по формату
 }
 
-const docNumLoading = ref(false);
+const onClear = async (): Promise<void> => {
+  if (!(await confirmDiscard())) return;
+  startNewDoc(docType);   // kind фиксирован ремоунтом — очищаем тем же видом
+};
 
-async function applyDocNumberByFormat(): Promise<void> {
-  // DNM — только для списания на операцию; отгрузка набирает номер руками
-  if (doc.value.docType !== DOC_TYPE_ISSUE_PRODUCTION) return;
-  const opId = props.presetOperationId;
-  if (opId == null) return;
-  if (doc.value.id != null) return;
-  docNumLoading.value = true;
+const onDeleteDoc = (): void => {
+  // позже: подтверждение + мягкое удаление документа
+  ElMessage.info('Удаление документа — заглушка');
+};
+
+// ---------- защита несохранённых правок: перенос из приёмки ----------
+function buildSnapshot(): string {
+  return JSON.stringify({ doc: doc.value, rows: rows.value });
+}
+
+let savedSnapshot = buildSnapshot();
+
+const isDirty = computed(() => buildSnapshot() !== savedSnapshot);
+
+function markSaved(): void {
+  savedSnapshot = buildSnapshot();
+}
+
+async function confirmDiscard(): Promise<boolean> {
+  if (!isDirty.value) return true;
   try {
-    const num = await api.fetchDNMDocNumber(opId);
-    if (!doc.value.docNum.trim()) doc.value.docNum = num;
-  } catch (e) {
-    console.warn('Не удалось получить номер по формату:', e);   // формат — удобство, не блокер
-  } finally {
-    docNumLoading.value = false;
+    await ElMessageBox.confirm(
+      'В документе есть несохранённые изменения. Продолжить без сохранения?',
+      'Несохранённые изменения',
+      { confirmButtonText: 'Продолжить', cancelButtonText: 'Остаться', type: 'warning' },
+    );
+    return true;
+  } catch {
+    return false;
   }
 }
-
-// ---------- защита несохранённых правок: 1:1 переносится из приёмки ----------
-function buildSnapshot(): string { return JSON.stringify({ doc: doc.value, rows: rows.value }); }
-let savedSnapshot = buildSnapshot();
-let savedDocType: IssueDocType = docType;
-const isDirty = computed(() => buildSnapshot() !== savedSnapshot);
-function markSaved(): void { savedSnapshot = buildSnapshot(); savedDocType = doc.value.docType; }
-async function confirmDiscard(): Promise<boolean> { /* копия из ReceiptDoc */ return true; }
 
 const beforeUnload = (e: BeforeUnloadEvent): void => {
   if (isDirty.value) {
     e.preventDefault();
+    // returnValue deprecated в lib.dom, но Firefox и старые Chromium
+    // показывают диалог только по нему — оставляем намеренно
     (e as { returnValue?: string }).returnValue = '';
   }
 };
 
 onMounted(async () => {
   window.addEventListener('beforeunload', beforeUnload);
+
   await meta.load();
   if (!meta.ready) {
     ElMessage.error(meta.error ?? 'Справочники не загружены — документ открыть нельзя');
     return;
   }
   if (props.docId != null) {
-    await loadById(props.docId);
+    await loadById(props.docId, docType);
   } else {
     startNewDoc(docType);
   }
@@ -325,7 +475,10 @@ onMounted(async () => {
 
 onBeforeUnmount(() => window.removeEventListener('beforeunload', beforeUnload));
 
-const onBackToJournal = (): void => emit('closed');
+const onBackToJournal = async (): Promise<void> => {
+  if (!(await confirmDiscard())) return;
+  emit('closed');
+};
 </script>
 
 <style scoped>
@@ -366,5 +519,4 @@ const onBackToJournal = (): void => emit('closed');
   gap: 8px;
   margin-top: 8px;
 }
-
 </style>
