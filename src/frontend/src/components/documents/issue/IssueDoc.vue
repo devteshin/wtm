@@ -319,6 +319,7 @@ const pickOpen = computed({
 });
 
 function applyDoc(d: frontend.IIssueDoc): void {
+  console.log('d.doc_type !== docType', d.doc_type, docType)
   if (d.doc_type !== docType) {
     ElMessage.warning('Документ другого вида — откройте его в соответствующем журнале');
     return;

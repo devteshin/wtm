@@ -581,7 +581,7 @@ async def select_issue_docs(conn: Connection, doc_id: int | None, doc_type: int,
 
     if doc_type == DOC_TYPE_PRODUCTION:
         q_docs = """
-            SELECT id, doc_number, production_date AS doc_date, stock, operation
+            SELECT id, doc_number, production_date AS doc_date, stock, operation, 1 AS doc_type
             FROM production_doc
         """
 
@@ -598,7 +598,7 @@ async def select_issue_docs(conn: Connection, doc_id: int | None, doc_type: int,
     elif doc_type == DOC_TYPE_CUSTOMER:
         q_docs = """
             SELECT id, doc_number, doc_date, car_number,
-                car_brand, car_driver, stock, stock_in AS stock_to, customer_id
+                car_brand, car_driver, stock, stock_in AS stock_to, customer_id, 0 AS doc_type
             FROM shipment_doc
         """
         q_doc_items = """
