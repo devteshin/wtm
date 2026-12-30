@@ -578,14 +578,6 @@ async def select_issue_docs(conn: Connection, doc_id: int | None, doc_type: int,
     if doc_id is None and not doc_number:
         raise ValueError("doc_id or doc_number required")
 
-    params: dict = {}
-    if doc_id is not None:
-        q_docs += " WHERE id = %(doc_id)s"
-        params["doc_id"] = doc_id
-    else:
-        q_docs += " WHERE doc_number = %(doc_number)s"
-        params["doc_number"] = doc_number
-
 
     if doc_type == DOC_TYPE_PRODUCTION:
         q_docs = """
@@ -622,6 +614,13 @@ async def select_issue_docs(conn: Connection, doc_id: int | None, doc_type: int,
     else:
         raise ValueError(f"search is not supported for doc_type {doc_type}")
 
+    params: dict = {}
+    if doc_id is not None:
+        q_docs += " WHERE id = %(doc_id)s"
+        params["doc_id"] = doc_id
+    else:
+        q_docs += " WHERE doc_number = %(doc_number)s"
+        params["doc_number"] = doc_number
 
     result: dict = {"docs": []}
     async with conn.cursor() as cur:
