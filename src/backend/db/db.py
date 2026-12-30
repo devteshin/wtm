@@ -626,10 +626,12 @@ async def select_issue_docs(conn: Connection, doc_id: int | None, doc_type: int,
     result: dict = {"docs": []}
     async with conn.cursor() as cur:
         await cur.execute(q_docs, params)
+        print(cur._executed)
         docs = await cur.fetchall()
         if len(docs) == 1:
             doc_id = docs[0].get("id")
             await cur.execute(q_doc_items, {"doc_id": doc_id})
+            print(cur._executed)
             doc_items = await cur.fetchall()
             docs[0]["doc_items"] = doc_items
         result["docs"] = docs
@@ -2917,10 +2919,10 @@ async def select_issue_journal(
 
     async with conn.cursor() as cur:
         await cur.execute(data_sql, params)
-        print(cur._executed)
+        #print(cur._executed)
         items = await cur.fetchall()
         await cur.execute(count_sql, params)
-        print(cur._executed)
+        #print(cur._executed)
         res = await cur.fetchone()
         total = res["total"] if res else 0
 
