@@ -578,18 +578,23 @@ async def select_issue_docs(conn: Connection, doc_id: int | None, doc_type: int,
     if doc_id is None and not doc_number:
         raise ValueError("doc_id or doc_number required")
 
+    params: dict = {}
+    if doc_id is not None:
+        q_docs += " WHERE id = %(doc_id)s"
+        params["doc_id"] = doc_id
+    else:
+        q_docs += " WHERE doc_number = %(doc_number)s"
+        params["doc_number"] = doc_number
+
+
     if doc_type == DOC_TYPE_PRODUCTION:
         q_docs = """
             SELECT id, doc_number, production_date AS doc_date, stock, operation
             FROM production_doc
         """
-        if doc_id is not None:
-            q_docs += " WHERE id = %(doc_id)s"
-        else:
-            q_docs += " WHERE doc_number = %(doc_number)s"
 
         q_doc_items = """
-            SELECT m.material AS material_name, p.material AS material_id, , p.tare_id, md.tare_mark, md.tare_type
+            SELECT m.material AS material_name, p.material AS material_id, p.tare_id, md.tare_mark, md.tare_type
                 , CONCAT(IFNULL(md.lab_material_mark, md.material_mark), ' ', IFNULL(md.lab_material_group, md.material_group)) AS material_mark_group
                 , tare_amount AS qty, net_weight
             FROM production AS p
@@ -604,13 +609,8 @@ async def select_issue_docs(conn: Connection, doc_id: int | None, doc_type: int,
                 car_brand, car_driver, stock, stock_in AS stock_to, customer_id
             FROM shipment_doc
         """
-        if doc_id is not None:
-            q_docs += " WHERE id = %(doc_id)s"
-        else:
-            q_docs += " WHERE doc_number = %(doc_number)s"
-
         q_doc_items = """
-            SELECT m.material AS material_name, s.materail AS material_id, s.tare_id, md.tare_mark, md.tare_type
+            SELECT m.material AS material_name, s.material AS material_id, s.tare_id, md.tare_mark, md.tare_type
                 , CONCAT(IFNULL(md.lab_material_mark, md.material_mark), ' ', IFNULL(md.lab_material_group, md.material_group)) AS material_mark_group
                 , gross_weight, net_weight
             FROM shipment AS s
@@ -625,7 +625,7 @@ async def select_issue_docs(conn: Connection, doc_id: int | None, doc_type: int,
 
     result: dict = {"docs": []}
     async with conn.cursor() as cur:
-        await cur.execute(q_docs, {"doc_id": doc_id})
+        await cur.execute(q_docs, params)
         docs = await cur.fetchall()
         if len(docs) == 1:
             doc_id = docs[0].get("id")
@@ -2597,7 +2597,7 @@ async def fetch_sample_kind(conn, sample_id: int) -> int | None:
         return row["measure_kind"] if row else None
 
 
-def build_journal_filters(
+def build_receipt_journal_filters(
     doc_type: int,
     date_from: datetime.date | None = None,
     date_to: datetime.date | None = None,
@@ -2654,6 +2654,62 @@ def build_journal_filters(
 
     return conditions, params
 
+def build_issue_journal_filters(
+    doc_type: int,
+    date_from: datetime.date | None = None,
+    date_to: datetime.date | None = None,
+    search: str | None = None,
+    stock_id: int | None = None,
+    operation_id: int | None = None,
+) -> tuple[list[str], dict[str, Any]]:
+    """Собирает условия WHERE журнала: общие для запроса данных и COUNT.
+
+    doc_type обязателен; date_from/date_to — готовые datetime.date из хендлера
+    (валидация на границе HTTP), search — уже очищенная строка.
+    Несуществующие фильтры не попадают в SQL вовсе — не через IS NULL-заглушки,
+    иначе MySQL не использует индексы на doc_date.
+    """
+    if doc_type not in VALID_DOC_TYPES:
+        raise ValueError(f"doc_type must be one of {sorted(VALID_DOC_TYPES)}")
+
+    conditions = ["TRUE"]
+    params: dict[str, Any] = {}
+
+    if doc_type ==  DOC_TYPE_CUSTOMER:
+        date_field = "d.doc_date"
+        search_field = "c.name"
+    elif doc_type == DOC_TYPE_PRODUCTION:
+        date_field = "d.production_date"
+        search_field = "o.name"
+
+    if date_from is not None:
+        conditions.append(f"{date_field} >= %(date_from)s")
+        params["date_from"] = date_from
+
+    if date_to is not None:
+        conditions.append(f"{date_field} < %(date_to)s")
+        params["date_to"] = date_to + datetime.timedelta(days=1)
+
+    if stock_id is not None:
+        conditions.append("d.stock = %(stock_id)s")
+        params["stock_id"] = stock_id
+
+    if operation_id is not None:
+        conditions.append("d.operation = %(operation_id)s")
+        params["operation_id"] = operation_id
+
+    search_clean = (search or "").strip()
+    if search_clean:
+
+        conditions.append(
+            f"(d.doc_number LIKE %(like)s OR m.material LIKE %(like)s "
+            f"OR {search_field} LIKE %(like)s)"
+        )
+        escaped = search_clean.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+        params["like"] = f"%{escaped}%"
+
+    return conditions, params
+
 
 def build_page_params(page: int, page_size: int) -> dict[str, int]:
     """Нормализация пагинации: без отрицательных и аномально больших страниц."""
@@ -2673,7 +2729,7 @@ async def select_receipt_journal(
     stock_id: int | None = None,
     operation_id: int | None = None,
 ) -> dict[str, Any]:
-    conditions, params = build_journal_filters(doc_type, date_from, date_to, search, stock_id, operation_id)
+    conditions, params = build_receipt_journal_filters(doc_type, date_from, date_to, search, stock_id, operation_id)
     where_clause = " AND ".join(conditions)
     params.update(build_page_params(page, page_size))
 
@@ -2755,18 +2811,16 @@ async def select_issue_journal(
     stock_id: int | None = None,
     operation_id: int | None = None,
 ) -> dict[str, Any]:
-    conditions, params = build_journal_filters(doc_type, date_from, date_to, search, stock_id, operation_id)
+    conditions, params = build_issue_journal_filters(doc_type, date_from, date_to, search, stock_id, operation_id)
     where_clause = " AND ".join(conditions)
     params.update(build_page_params(page, page_size))
 
     sub_where = ""
 
-    if doc_type == DOC_TYPE_PRODUCTION:
+    if doc_type == DOC_TYPE_CUSTOMER:
         sub_conditions = []
         if "stock_id" in params:
             sub_conditions.append("dd.stock = %(stock_id)s")   
-        if "operation_id" in params:
-            sub_conditions.append("dd.operation = %(operation_id)s")   
         if "date_from" in params:
             sub_conditions.append("dd.doc_date >= %(date_from)s")
         if "date_to" in params:
@@ -2811,16 +2865,16 @@ async def select_issue_journal(
             ORDER BY d.doc_date DESC, d.id DESC
             LIMIT %(page_size)s OFFSET %(offset)s
         """
-    elif doc_type == DOC_TYPE_CUSTOMER:
+    elif doc_type == DOC_TYPE_PRODUCTION:
         sub_conditions = []
         if "stock_id" in params:
             sub_conditions.append("dd.stock = %(stock_id)s")   
         if "operation_id" in params:
             sub_conditions.append("dd.operation = %(operation_id)s")   
         if "date_from" in params:
-            sub_conditions.append("dd.doc_date >= %(date_from)s")
+            sub_conditions.append("dd.production_date >= %(date_from)s")
         if "date_to" in params:
-            sub_conditions.append("dd.doc_date < %(date_to)s")
+            sub_conditions.append("dd.production_date < %(date_to)s")
         if sub_conditions:    
             sub_where = "WHERE " + " AND ".join(sub_conditions)
 

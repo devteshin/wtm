@@ -40,16 +40,16 @@
 
         <template v-if="docType === DOC_TYPE_ISSUE_PRODUCTION">
           <el-table-column label="Операция">
-            <template #default="{ row }">{{ nameOf('operations', row.operationId) }}</template>
+            <template #default="{ row }">{{ nameOf('operations', row.operation_id) }}</template>
           </el-table-column>
         </template>
         <template v-else>
           <el-table-column label="Покупатель">
-            <template #default="{ row }">{{ nameOf('customers', row.customerId) }}</template>
+            <template #default="{ row }">{{ nameOf('customers', row.customer_id) }}</template>
           </el-table-column>
         </template>
-        <el-table-column label="Склад">
-          <template #default="{ row }">{{ nameOf('warehouses', row.stockId) }}</template>
+        <el-table-column label="Склад-получатель">
+          <template #default="{ row }">{{ nameOf('warehouses', row.stock_to) }}</template>
         </el-table-column>
         
       </el-table>
@@ -293,7 +293,7 @@ const onOpen = async (): Promise<void> => {
   }
   opening.value = true;
   try {
-    const res = await api.fetchIssueDocs({ doc_number: docNumber, doc_type: docType });
+    const res = await api.fetchIssueDoc({ doc_number: docNumber, doc_type: docType });
 
     const matched = res.docs.filter((d) => d.doc_type === docType);
     if (!matched.length) {
@@ -333,7 +333,7 @@ function applyDoc(d: frontend.IIssueDoc): void {
 async function loadById(docId: number): Promise<void> {
   opening.value = true;
   try {
-    const res = await api.fetchIssueDocs({ doc_id: docId });
+    const res = await api.fetchIssueDoc({ doc_id: docId, doc_type: docType });
     if (!res.docs.length) {
       ElMessage.warning('Документ не найден');
       return;

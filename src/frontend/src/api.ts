@@ -1234,9 +1234,9 @@ class ClientAPI {
         ));
     }
 
-    async fetchIssueDocs( params: { doc_id?: number; doc_number?: string; doc_type?: number }): Promise<frontend.IIssueDocs> {
+    async fetchIssueDoc( params: { doc_id?: number; doc_number?: string; doc_type: number }): Promise<frontend.IIssueDocs> {
         if (!params.doc_id && !params.doc_number) {
-            throw new Error('fetchIssueDocs: требуется doc_id или doc_number');
+            throw new Error('fetchIssueDoc: требуется doc_id или doc_number');
         }
         const qs = this.buildQuery(params);
         return this.requestSafe(() =>

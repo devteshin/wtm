@@ -408,22 +408,13 @@ async def get_receipt_docs(request: Request):
     return await jsonify(data, request)
 
 async def get_issue_docs(request: Request):
-    doc_id_raw = query_int(request, "doc_id", required=True)          # обязательный
+    doc_id = query_int(request, "doc_id") or None         
     doc_type = query_int(request, "doc_type", required=True)          # обязательный
     doc_number = request.query.get("doc_number") or None
     if doc_type not in VALID_DOC_TYPES:
         raise ApiError(400, f"doc_type должен быть {DOC_TYPE_CUSTOMER} или {DOC_TYPE_PRODUCTION}")
 
-    doc_id: int | None = None
-    if doc_id_raw is not None:
-        try:
-            doc_id = int(doc_id_raw)
-        except ValueError:
-            return await jsonify({"detail": "doc_id должен быть числом"}, request, status=400)
-        if doc_id <= 0:
-            return await jsonify({"detail": "doc_id должен быть больше нуля"}, request, status=400)
-
-    if doc_id is None and not doc_number:
+    if doc_id is None and doc_number is None:
         return await jsonify({"detail": "Нужен doc_id или doc_number"}, request, status=400)
 
     try:
