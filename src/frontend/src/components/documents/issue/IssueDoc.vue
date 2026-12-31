@@ -326,7 +326,7 @@ async function loadById(docId: number): Promise<void> {
   opening.value = true;
   try {
     const res = await api.fetchIssueDoc({ doc_id: docId, doc_type: docType });
-
+    console.log(res)
     if (!res.docs.length) {
       ElMessage.warning('Документ не найден');
       return;

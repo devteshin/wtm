@@ -581,7 +581,7 @@ async def select_issue_docs(conn: Connection, doc_id: int | None, doc_type: int,
 
     if doc_type == DOC_TYPE_PRODUCTION:
         q_docs = """
-            SELECT id, doc_number, production_date AS doc_date, stock, operation, 1 AS doc_type
+            SELECT id, doc_number, production_date AS doc_date, stock, operation AS operation_id, 1 AS doc_type
             FROM production_doc
         """
 
