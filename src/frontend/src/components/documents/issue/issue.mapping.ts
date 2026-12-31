@@ -50,7 +50,7 @@ export function docToState(doc: frontend.IIssueDoc): {
 
     row.tareMark = item.tare_mark ?? null;
     row.materialMarkGroup = item.material_mark_group ?? null;
-
+    row.tareKindName = item.tare_type ?? null;
     return row;
   });
 

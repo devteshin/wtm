@@ -586,12 +586,13 @@ async def select_issue_docs(conn: Connection, doc_id: int | None, doc_type: int,
         """
 
         q_doc_items = """
-            SELECT m.material AS material_name, p.material AS material_id, p.tare_id, md.tare_mark, md.tare_type
+            SELECT m.material AS material_name, p.material AS material_id, p.tare_id, md.tare_mark, md.tare_type, t.weight AS tare_weight
                 , CONCAT(IFNULL(md.lab_material_mark, md.material_mark), ' ', IFNULL(md.lab_material_group, md.material_group)) AS material_mark_group
                 , tare_amount AS qty, net_weight
             FROM production AS p
             LEFT JOIN material_data AS md ON md.key_material = p.key_material
             LEFT JOIN material AS m ON m.id = p.material
+            LEFT JOIN tare AS t ON t.id=md.tare_type
             WHERE p.doc_id = %(doc_id)s
             ORDER BY m.material, p.tare_id
         """

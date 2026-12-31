@@ -36,6 +36,7 @@ export type IssueRow = {
   net: number | null;           // оба вида
   tareMark: string | null;      // из material_data — только отображение
   materialMarkGroup: string | null;
+  tareKindName: string | null;       // tare_type
 };
 
 export type IssueDocData = {
@@ -67,7 +68,7 @@ export const nextRowId = (): number => ++rowSeq;
 export const emptyRow = (): IssueRow => ({
   id: nextRowId(),
   material: null, materialName: null, tare: null, qty: null, gross: null, net: null,
-  tareMark: null, materialMarkGroup: null,
+  tareMark: null, materialMarkGroup: null, tareKindName: null,
 });
 
 const getMeta = () => useIssueMetaStore();
@@ -109,8 +110,8 @@ export function headerFields(
       disabled: true },   // вид задаёт журнал; переключение — смена журнала, не поля
 
     // отгрузка покупателю
-    { prop: 'customerId', label: 'Покупатель',       type: 'select', meta: 'customers',  hidden: !isShipment },
-    { prop: 'stockToId',  label: 'Склад-получатель', type: 'select', meta: 'warehouses', hidden: !isShipment },
+    { prop: 'customerId', label: 'Покупатель',       type: 'select', meta: 'customers',  hidden: !isShipment, disabled: doc.stockToId != null },
+    { prop: 'stockToId',  label: 'Склад-получатель', type: 'select', meta: 'warehouses', hidden: !isShipment, disabled: doc.customerId != null },
     { prop: 'carNumber',  label: 'Автомобиль', type: 'text', span: 12, placeholder: 'гос.номер автомобиля', hidden: !isShipment },
     { prop: 'carBrand',   label: 'Марка',      type: 'text', span: 12, placeholder: 'марка автомобиля',     hidden: !isShipment },
     { prop: 'carDriver',  label: 'Водитель',  type: 'text', placeholder: 'ФИО водителя', hidden: !isShipment },
@@ -163,6 +164,12 @@ const materialMarkGroupColumn: DocColDef<IssueRow> = {
   editable: false,
 };
 
+const tareKindNameColumn: DocColDef<IssueRow> = {
+  field: 'tareKindName', headerName: 'Тип тары',
+  ...readOnly,
+  editable: false,
+};
+
 const qtyColumn: DocColDef<IssueRow> = {
   field: 'qty', headerName: 'Кол-во', type: 'rightAligned', maxWidth: 110,
   ...readOnly,
@@ -171,6 +178,8 @@ const qtyColumn: DocColDef<IssueRow> = {
     return p.value === 1 ? '1' : '';
   },
 };
+
+
 
 const grossColumn: DocColDef<IssueRow> = {
   field: 'gross', headerName: 'Вес брутто', type: 'rightAligned',
@@ -202,6 +211,7 @@ export function columns(docType: IssueDocType): DocColDef<IssueRow>[] {
     materialColumn,
     tareMarkColumn,
     materialMarkGroupColumn,
+    tareKindNameColumn,
     tareColumn,
     ...(isProduction ? [qtyColumn] : [grossColumn]),
     createNetColumn(isProduction),
@@ -261,8 +271,10 @@ export function validateDoc(doc: IssueDocData, rows: IssueRow[]): string[] {
   if (!doc.stockId) errors.push('Не указан склад');
 
   if (isShipment) {
-    if (!doc.customerId) errors.push('Не указан покупатель');
-    if (!doc.stockToId) errors.push('Не указан склад-получатель');
+    const hasCustomer = doc.customerId != null;
+    const hasStockTo = doc.stockToId != null;
+    if (hasCustomer && hasStockTo) errors.push('Укажите только один реквизит: покупателя или склад-поплучатель');
+    else if (!hasCustomer && !hasStockTo) errors.push('Укажите покапателя или склад-получатель');
   } else if (!doc.operationId) {
     errors.push('Не указана операция');
   }

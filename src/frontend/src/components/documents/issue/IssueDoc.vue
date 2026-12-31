@@ -2,21 +2,36 @@
 <template>
   <div class="issue-doc">
     <el-splitter class="doc-split">
+
       <el-splitter-panel class="left-panel" min-size="30">
         <div class="rows-toolbar">
           <el-button
+            class="remove-selected-btn"
             type="danger"
             plain
+            size="small"
             :disabled="!gridRef?.selectedCount"
             @click="removeSelected"
           >
             Удалить выбранные
           </el-button>
+
+          <span
+            v-if="gridRef?.selectedCount"
+            class="selection-count"
+          >
+            Выбрано: {{ gridRef.selectedCount }}
+          </span>
         </div>
 
-        <DocGrid ref="gridRef" v-model:rows="rows" :columns="cols"
-                 :totals-row="totalsRow" :create-row="emptyRow"
-                 @cell-changed="onCellChanged" />
+        <DocGrid
+          ref="gridRef"
+          v-model:rows="rows"
+          :columns="cols"
+          :totals-row="totalsRow"
+          :create-row="emptyRow"
+          @cell-changed="onCellChanged"
+        />
       </el-splitter-panel>
 
       <el-splitter-panel class="right-panel" size="600px" min-size="30">
@@ -403,6 +418,17 @@ const onClear = async (): Promise<void> => {
   startNewDoc(docType);   // kind фиксирован ремоунтом — очищаем тем же видом
 };
 
+// XOR: заполнили одно — второе очищается (только в новом документе)
+watch(() => doc.value.customerId,   (v) => {
+  if (doc.value.id != null) return;
+  if (v != null) doc.value.stockToId = null;
+});
+watch(() => doc.value.stockToId, (v) => {
+  if (doc.value.id != null) return;
+  if (v != null) doc.value.customerId = null;
+});
+
+
 const onDeleteDoc = (): void => {
   // позже: подтверждение + мягкое удаление документа
   ElMessage.info('Удаление документа — заглушка');
@@ -506,4 +532,31 @@ const onBackToJournal = async (): Promise<void> => {
   gap: 8px;
   margin-top: 8px;
 }
+
+.rows-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-shrink: 0;
+  min-height: 42px;
+  padding: 6px 10px;
+  box-sizing: border-box;
+  background: var(--el-fill-color-light);
+  border-bottom: 1px solid var(--el-border-color-lighter);
+}
+
+.rows-toolbar .el-button {
+  margin: 0;
+}
+
+.remove-selected-btn {
+  flex-shrink: 0;
+}
+
+.selection-count {
+  color: var(--el-text-color-secondary);
+  font-size: 13px;
+  white-space: nowrap;
+}
+
 </style>
