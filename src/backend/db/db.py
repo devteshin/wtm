@@ -588,7 +588,7 @@ async def select_issue_docs(conn: Connection, doc_id: int | None, doc_type: int,
         q_doc_items = """
             SELECT m.material AS material_name, p.material AS material_id, p.tare_id, md.tare_mark, md.tare_type, t.weight AS tare_weight
                 , CONCAT(IFNULL(md.lab_material_mark, md.material_mark), ' ', IFNULL(md.lab_material_group, md.material_group)) AS material_mark_group
-                , tare_amount AS qty, net_weight
+                , tare_amount AS qty, net_weight, gross_remain
             FROM production AS p
             LEFT JOIN material_data AS md ON md.key_material = p.key_material
             LEFT JOIN material AS m ON m.id = p.material
@@ -605,7 +605,7 @@ async def select_issue_docs(conn: Connection, doc_id: int | None, doc_type: int,
         q_doc_items = """
             SELECT m.material AS material_name, s.material AS material_id, s.tare_id, md.tare_mark, md.tare_type
                 , CONCAT(IFNULL(md.lab_material_mark, md.material_mark), ' ', IFNULL(md.lab_material_group, md.material_group)) AS material_mark_group
-                , gross_weight, net_weight
+                , gross_weight, net_weight 
             FROM shipment AS s
             LEFT JOIN material_data AS md ON md.key_material = s.key_material
             LEFT JOIN material AS m ON m.id = s.material
@@ -807,7 +807,7 @@ async def save_production_doc(conn, payload: dict) -> dict:
                 doc_id = cur.lastrowid
             rows = [
                 (
-                    f"{r['material_id']}_{r['tare_id']}", r["qty"], r["net_weight"],
+                    f"{r['material_id']}_{r['tare_id']}", r["qty"], r["net_weight"], r["gross_remain"],
                     r["material_id"], r["tare_id"], doc_id,
                 )
                 for r in payload["rows"]
@@ -815,8 +815,8 @@ async def save_production_doc(conn, payload: dict) -> dict:
             await cur.executemany(
                 """
                 INSERT INTO production
-                    (key_material, tare_amount, net_weight, material, tare_id, doc_id)
-                VALUES (%s, %s, %s, %s, %s, %s)
+                    (key_material, tare_amount, net_weight, gross_remain, material, tare_id, doc_id)
+                VALUES (%s, %s, %s, %s, %s, %s, %s)
                 """,
                 rows,
             )

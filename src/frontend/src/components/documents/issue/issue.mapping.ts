@@ -51,7 +51,37 @@ export function docToState(doc: frontend.IIssueDoc): {
     row.tareMark = item.tare_mark ?? null;
     row.materialMarkGroup = item.material_mark_group ?? null;
     row.tareKindName = item.tare_type ?? null;
+
+
+    row.tareWeight = item.tare_weight == null
+      ? null
+      : Number(item.tare_weight);
+
+    row.grossRemain =
+      docType === DOC_TYPE_ISSUE_PRODUCTION &&
+      item.gross_remain != null
+        ? Number(item.gross_remain)
+        : null;
+
+    /*
+    * Частичная строка с сохранённым остатком — новый формат,
+    * оба факта доступны для редактирования.
+    *
+    * Частичная строка с NULL — старый формат:
+    * остаток заблокирован, меняется только нетто.
+    *
+    * Полная строка: остаток не редактируется, пока пользователь
+    * не изменит нетто и не переведёт её в частичное списание.
+    */
+    row.grossRemainEditable =
+      docType === DOC_TYPE_ISSUE_PRODUCTION &&
+      row.qty === null &&
+      row.grossRemain !== null;
+
+
     return row;
+
+
   });
 
   return { header, rows };
@@ -72,12 +102,20 @@ export function stateToPayload(
   header: IssueDocData,
   rows: IssueRow[],
 ): frontend.IIssueSavePayload {
+  const isProduction = header.docType === DOC_TYPE_ISSUE_PRODUCTION;
+
   const payloadRows: frontend.IIssueRowSave[] = rows.map((row) => ({
     material_id: row.material,
     tare_id: row.tare ?? 0,
     qty: row.qty === 1 ? 1 : 0,
     gross_weight: row.gross ?? 0,
     net_weight: row.net ?? 0,
+
+    gross_remain: !isProduction
+      ? null
+      : row.qty === 1
+        ? 0                    // новый формат полного списания
+        : row.grossRemain,     // число либо NULL у legacy-строки
   }));
 
   return {

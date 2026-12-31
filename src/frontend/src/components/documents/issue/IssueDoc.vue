@@ -150,12 +150,33 @@ const onCellChanged = (info: CellValueChangedEvent): void => {
   const field = info.colDef.field ?? info.colDef.colId;
   const row = info.data as IssueRow;
 
-  if (
-    docType === DOC_TYPE_ISSUE_PRODUCTION &&
-    field === 'net'
-  ) {
-    // Ручной ввод нетто означает частичное списание позиции.
-    row.qty = null;
+  if (docType === DOC_TYPE_ISSUE_PRODUCTION) {
+    if (field === 'net') {
+      const wasFull = row.qty === 1;
+
+      // Любое изменение нетто переводит позицию
+      // из полного списания в частичное.
+      row.qty = null;
+
+      if (wasFull) {
+        // Служебный 0 полного списания больше не нужен.
+        // Для новой частичной строки пользователь введёт фактический остаток.
+        row.grossRemain = null;
+        row.grossRemainEditable = true;
+      }
+    }
+
+    if (field === 'grossRemain') {
+      row.qty = null;
+    }
+
+    // grossBefore вычисляется через valueGetter.
+    // Обновляем отображение после прямых изменений объекта строки.
+    info.api.refreshCells({
+      rowNodes: [info.node],
+      columns: ['qty', 'grossBefore', 'net', 'grossRemain'],
+      force: true,
+    });
   }
 
   recomputeTotals();

@@ -943,6 +943,7 @@ declare namespace frontend {
         gross_weight: number | null;      // shipment
         net_weight: number | null;        // оба вида
         tare_weight: number | null;        // production
+        gross_remain: number | null;       // production
     }
 
     export interface IIssueSavePayload {
@@ -966,6 +967,7 @@ declare namespace frontend {
         qty: number | null;               // production
         gross_weight: number | null;      // shipment
         net_weight: number | null;
+        gross_remain: number | null;
     }
 
     export interface IIssueSaveResult {

@@ -27,16 +27,29 @@ export const kindOfType: Record<IssueDocType, IssueKind> = {
 };
 
 export type IssueRow = {
-  id: number;                   // локальный, для грида (emptyRow)
-  material: number | null;      // material_id
+  id: number;
+
+  material: number | null;
   materialName: string | null;
-  tare: number | null;          // № тары — существующий, tare_id
-  qty: number | null;           // production: количество тар (shipment — строка = одна тара)
-  gross: number | null;         // shipment
-  net: number | null;           // оба вида
-  tareMark: string | null;      // из material_data — только отображение
+  tare: number | null;
+
+  qty: number | null;          // 1 — целиком; null — частичное списание
+  net: number | null;          // нетто списания
+  gross: number | null;        // только shipment
+
+  grossRemain: number | null;  // фактический брутто-остаток после операции
+  tareWeight: number | null;
+
+  /**
+   * Только UI:
+   * true — новая строка, обе цифры можно вводить;
+   * false — legacy-строка с неизвестным grossRemain либо полное списание.
+   */
+  grossRemainEditable: boolean;
+
+  tareMark: string | null;
   materialMarkGroup: string | null;
-  tareKindName: string | null;       // tare_type
+  tareKindName: string | null;
 };
 
 export type IssueDocData = {
@@ -67,8 +80,18 @@ export const nextRowId = (): number => ++rowSeq;
 
 export const emptyRow = (): IssueRow => ({
   id: nextRowId(),
-  material: null, materialName: null, tare: null, qty: null, gross: null, net: null,
-  tareMark: null, materialMarkGroup: null, tareKindName: null,
+  material: null,
+  materialName: null,
+  tare: null,
+  qty: null,
+  gross: null,
+  net: null,
+  grossRemain: null,
+  tareWeight: null,
+  grossRemainEditable: true,
+  tareMark: null,
+  materialMarkGroup: null,
+  tareKindName: null,
 });
 
 const getMeta = () => useIssueMetaStore();
@@ -187,6 +210,65 @@ const grossColumn: DocColDef<IssueRow> = {
   valueFormatter: (p) => formatTwoDecimal((p as { value: number | null }).value),
 };
 
+const grossBeforeColumn: DocColDef<IssueRow> = {
+  field: 'grossBefore',
+  colId: 'grossBefore',
+  headerName: 'Брутто до',
+  headerTooltip: 'Нетто списания + брутто-остаток после операции',
+  type: 'rightAligned',
+  ...readOnly,
+
+  valueGetter: (p) => {
+    const row = p.data as IssueRow | undefined;
+    if (!row || p.node?.rowPinned) return null;
+
+    if (row.qty === 1) {
+      return row.net !== null && row.tareWeight !== null
+        ? row.net + row.tareWeight
+        : null;
+    }
+
+    return row.net !== null && row.grossRemain !== null
+      ? row.net + row.grossRemain
+      : null;
+  },
+
+  valueFormatter: (p) =>
+    p.node?.rowPinned
+      ? ''
+      : formatTwoDecimal(p.value as number | null),
+};
+
+const grossRemainColumn: DocColDef<IssueRow> = {
+  field: 'grossRemain',
+  headerName: 'Остаток брутто',
+  headerTooltip: 'Фактический вес позиции сразу после этой операции',
+  type: 'rightAligned',
+
+  editable: (params) => {
+    const row = params.data as IssueRow | undefined;
+
+    return !params.node.rowPinned &&
+      row?.qty !== 1 &&
+      row?.grossRemainEditable === true;
+  },
+
+  cellEditor: 'agNumberCellEditor',
+  cellEditorParams: { precision: 2 },
+
+  valueFormatter: (p) => {
+    if (p.node?.rowPinned) return '';
+
+    const row = p.data as IssueRow | undefined;
+
+    // Для полного списания в БД пишется служебный 0,
+    // но пользователю показываем пустую ячейку.
+    if (row?.qty === 1) return '';
+
+    return formatTwoDecimal(p.value as number | null);
+  },
+};
+
 
 const createNetColumn = (isProduction: boolean): DocColDef<IssueRow> => ({
   field: 'net',
@@ -204,8 +286,22 @@ const createNetColumn = (isProduction: boolean): DocColDef<IssueRow> => ({
     formatTwoDecimal((p as { value: number | null }).value),
 });
 
+
+
 export function columns(docType: IssueDocType): DocColDef<IssueRow>[] {
   const isProduction = docType === DOC_TYPE_ISSUE_PRODUCTION;
+
+  if (!isProduction) {
+    return [
+      materialColumn,
+      tareMarkColumn,
+      materialMarkGroupColumn,
+      tareKindNameColumn,
+      tareColumn,
+      grossColumn,
+      createNetColumn(false),
+    ];
+  }
 
   return [
     materialColumn,
@@ -213,8 +309,10 @@ export function columns(docType: IssueDocType): DocColDef<IssueRow>[] {
     materialMarkGroupColumn,
     tareKindNameColumn,
     tareColumn,
-    ...(isProduction ? [qtyColumn] : [grossColumn]),
-    createNetColumn(isProduction),
+    qtyColumn,
+    grossBeforeColumn,
+    createNetColumn(true),
+    grossRemainColumn,
   ];
 }
 
@@ -253,6 +351,7 @@ export function validateDoc(doc: IssueDocData, rows: IssueRow[]): string[] {
       if (row.gross === null || row.gross <= 0) {
         errors.push(`Строка ${row.id}: не указан вес брутто`);
       }
+
       if (
         row.net !== null &&
         row.gross !== null &&
@@ -260,12 +359,41 @@ export function validateDoc(doc: IssueDocData, rows: IssueRow[]): string[] {
       ) {
         errors.push(`Строка ${row.id}: вес нетто больше веса брутто`);
       }
-    } else if (row.qty !== null && row.qty !== 1) {
+
+      continue;
+    }
+
+    if (row.qty !== null && row.qty !== 1) {
       errors.push(
         `Строка ${row.id}: количество может быть 1 или пусто ` +
         `для частичного списания`,
       );
+      continue;
     }
+
+    // Полное списание: физического остатка позиции нет.
+    if (row.qty === 1) continue;
+
+    // Старая строка: grossRemain неизвестен и редактирование заблокировано.
+    // Разрешаем сохранять её с NULL, меняя только нетто.
+    if (!row.grossRemainEditable) continue;
+
+    // Новая частичная строка: производство должно передать обе цифры.
+    if (row.grossRemain === null || row.grossRemain <= 0) {
+      errors.push(`Строка ${row.id}: укажите остаток брутто после списания`);
+      continue;
+    }
+
+    if (
+      row.tareWeight !== null &&
+      row.grossRemain < row.tareWeight
+    ) {
+      errors.push(
+        `Строка ${row.id}: остаток брутто меньше веса тары ` +
+        `(${row.tareWeight})`,
+      );
+    }
+    
   }
 
   if (!doc.stockId) errors.push('Не указан склад');
