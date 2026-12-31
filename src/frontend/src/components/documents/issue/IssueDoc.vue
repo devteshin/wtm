@@ -319,7 +319,6 @@ const pickOpen = computed({
 });
 
 function applyDoc(d: frontend.IIssueDoc): void {
-  console.log('d.doc_type !== docType', d.doc_type, docType)
   if (d.doc_type !== docType) {
     ElMessage.warning('Документ другого вида — откройте его в соответствующем журнале');
     return;
@@ -335,6 +334,7 @@ async function loadById(docId: number): Promise<void> {
   opening.value = true;
   try {
     const res = await api.fetchIssueDoc({ doc_id: docId, doc_type: docType });
+
     if (!res.docs.length) {
       ElMessage.warning('Документ не найден');
       return;

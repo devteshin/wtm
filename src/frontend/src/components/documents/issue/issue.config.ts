@@ -158,9 +158,27 @@ const materialMarkGroupColumn: DocColDef<IssueRow> = {
   editable: false,
 };
 
-const qtyColumn: DocColDef<IssueRow> = { /* без изменений */ };
-const grossColumn: DocColDef<IssueRow> = { /* без изменений */ };
-const netColumn: DocColDef<IssueRow> = { /* без изменений */ };
+const qtyColumn: DocColDef<IssueRow> = {
+  field: 'qty', headerName: 'Кол-во', type: 'rightAligned', maxWidth: 110,
+  cellEditor: 'agNumberCellEditor', cellEditorParams: { precision: 0 },
+  fillMode: 'increment',
+  valueFormatter: (p) => {
+    if (p.node?.rowPinned) return String((p as { value: number | null }).value ?? '');
+    return formatTwoDecimal((p as { value: number | null }).value);
+  },
+};
+
+const grossColumn: DocColDef<IssueRow> = {
+  field: 'gross', headerName: 'Вес брутто', type: 'rightAligned',
+  cellEditor: 'agNumberCellEditor', cellEditorParams: { precision: 2 },
+  valueFormatter: (p) => formatTwoDecimal((p as { value: number | null }).value),
+};
+
+const netColumn: DocColDef<IssueRow> = {
+  field: 'net', headerName: 'Вес нетто', type: 'rightAligned',
+  cellEditor: 'agNumberCellEditor', cellEditorParams: { precision: 2 },
+  valueFormatter: (p) => formatTwoDecimal((p as { value: number | null }).value),
+};
 
 export function columns(docType: IssueDocType): DocColDef<IssueRow>[] {
   return docType === DOC_TYPE_ISSUE_PRODUCTION
