@@ -1,7 +1,7 @@
 // src/components/documents/issue/issue.mapping.ts
 import {
   DOC_TYPE_ISSUE_PRODUCTION, DOC_TYPE_ISSUE_SHIPMENT,
-  emptyRow, nextRowId,
+  emptyRow,
   type IssueDocData, type IssueDocType, type IssueRow,
 } from './issue.config';
 
@@ -29,15 +29,28 @@ export function docToState(doc: frontend.IIssueDoc): {
   };
 
   const rows = (doc.doc_items ?? []).map((item) => {
-    const row = emptyRow();       // id выдаёт единый счётчик конфига
-    row.material = item.material_id || null;
+    const row = emptyRow();
+
+    row.material = item.material_id == null
+      ? null
+      : Number(item.material_id);
     row.materialName = item.material_name ?? null;
-    row.tare = item.tare_id || null;
-    row.qty = item.qty ?? null;
-    row.gross = item.gross_weight ?? null;
-    row.net = item.net_weight ?? null;
+    row.tare = item.tare_id == null ? null : Number(item.tare_id);
+
+    row.qty = docType === DOC_TYPE_ISSUE_PRODUCTION && Number(item.qty) === 1
+      ? 1
+      : null;
+
+    row.gross = item.gross_weight == null
+      ? null
+      : Number(item.gross_weight);
+    row.net = item.net_weight == null
+      ? null
+      : Number(item.net_weight);
+
     row.tareMark = item.tare_mark ?? null;
     row.materialMarkGroup = item.material_mark_group ?? null;
+
     return row;
   });
 
@@ -59,16 +72,16 @@ export function stateToPayload(
   header: IssueDocData,
   rows: IssueRow[],
 ): frontend.IIssueSavePayload {
-  const payloadRows: frontend.IIssueRowSave[] = rows.filter(isFilledRow).map((r) => ({
-    material_id: r.material ?? null,
-    tare_id: r.tare ?? 0,
-    qty: r.qty ?? 0,
-    gross_weight: r.gross ?? 0,
-    net_weight: r.net ?? 0,
+  const payloadRows: frontend.IIssueRowSave[] = rows.map((row) => ({
+    material_id: row.material,
+    tare_id: row.tare ?? 0,
+    qty: row.qty === 1 ? 1 : 0,
+    gross_weight: row.gross ?? 0,
+    net_weight: row.net ?? 0,
   }));
 
   return {
-    doc_id: header.id,                          // undefined → бэкенд знает: новый документ
+    doc_id: header.id ?? 0,                          
     doc_type: header.docType,
     doc_number: header.docNum.trim(),
     doc_date: header.docDate,

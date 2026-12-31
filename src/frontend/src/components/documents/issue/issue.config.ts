@@ -124,14 +124,17 @@ export function headerFields(
   ]);
 }
 
+const readOnly = {
+  editable: false,
+} as const;
+
+
+
 const materialColumn: DocColDef<IssueRow> = {
   field: 'material', headerName: 'Материал',
   flex: 3,
   minWidth: 320,
-  cellEditor: 'SelectEditor',
-  cellEditorPopup: true,
-  cellEditorPopupPosition: 'under',
-  cellEditorParams: () => ({ options: getMeta().options('materials') }),
+  ...readOnly,
   valueFormatter: (p) => {
     const r = p.data as IssueRow;
     if (p.node?.rowPinned) return '';           // pinned-строка итогов
@@ -142,84 +145,116 @@ const materialColumn: DocColDef<IssueRow> = {
 
 const tareColumn: DocColDef<IssueRow> = {
   field: 'tare', headerName: '№ тары', type: 'rightAligned', maxWidth: 140,
-  cellEditor: 'agNumberCellEditor', cellEditorParams: { precision: 0 },
-  fillMode: 'increment',
+  ...readOnly,
   // до мастера подбора — ручной ввод; мастер заменит редактор подбора из остатков
 };
 
 // отображаемые поля из material_data: заполняет мастер подбора, руками не вводятся
 const tareMarkColumn: DocColDef<IssueRow> = {
   field: 'tareMark', headerName: 'Марка тары',
+  ...readOnly,
   editable: false,
+  
 };
 
 const materialMarkGroupColumn: DocColDef<IssueRow> = {
   field: 'materialMarkGroup', headerName: 'Марка/группа материала',
+  ...readOnly,
   editable: false,
 };
 
 const qtyColumn: DocColDef<IssueRow> = {
   field: 'qty', headerName: 'Кол-во', type: 'rightAligned', maxWidth: 110,
-  cellEditor: 'agNumberCellEditor', cellEditorParams: { precision: 0 },
-  fillMode: 'increment',
+  ...readOnly,
   valueFormatter: (p) => {
-    if (p.node?.rowPinned) return String((p as { value: number | null }).value ?? '');
-    return formatTwoDecimal((p as { value: number | null }).value);
+    if (p.node?.rowPinned) return String(p.value ?? 0);
+    return p.value === 1 ? '1' : '';
   },
 };
 
 const grossColumn: DocColDef<IssueRow> = {
   field: 'gross', headerName: 'Вес брутто', type: 'rightAligned',
-  cellEditor: 'agNumberCellEditor', cellEditorParams: { precision: 2 },
+  ...readOnly,
   valueFormatter: (p) => formatTwoDecimal((p as { value: number | null }).value),
 };
 
-const netColumn: DocColDef<IssueRow> = {
-  field: 'net', headerName: 'Вес нетто', type: 'rightAligned',
-  cellEditor: 'agNumberCellEditor', cellEditorParams: { precision: 2 },
-  valueFormatter: (p) => formatTwoDecimal((p as { value: number | null }).value),
-};
+
+const createNetColumn = (isProduction: boolean): DocColDef<IssueRow> => ({
+  field: 'net',
+  headerName: 'Вес нетто',
+  type: 'rightAligned',
+
+  // Отгрузка — полностью только для чтения.
+  // Производство — редактируется только нетто обычных строк.
+  editable: (params) => isProduction && !params.node.rowPinned,
+
+  cellEditor: 'agNumberCellEditor',
+  cellEditorParams: { precision: 2 },
+
+  valueFormatter: (p) =>
+    formatTwoDecimal((p as { value: number | null }).value),
+});
 
 export function columns(docType: IssueDocType): DocColDef<IssueRow>[] {
-  return docType === DOC_TYPE_ISSUE_PRODUCTION
-    ? [materialColumn, tareMarkColumn, materialMarkGroupColumn, tareColumn, qtyColumn, netColumn]
-    : [materialColumn, tareMarkColumn, materialMarkGroupColumn, tareColumn, grossColumn, netColumn];
+  const isProduction = docType === DOC_TYPE_ISSUE_PRODUCTION;
+
+  return [
+    materialColumn,
+    tareMarkColumn,
+    materialMarkGroupColumn,
+    tareColumn,
+    ...(isProduction ? [qtyColumn] : [grossColumn]),
+    createNetColumn(isProduction),
+  ];
 }
 
 export function validateDoc(doc: IssueDocData, rows: IssueRow[]): string[] {
   const errors: string[] = [];
   const isShipment = doc.docType === DOC_TYPE_ISSUE_SHIPMENT;
 
-  const filled = rows.filter((r) => r.tare !== null || r.net !== null || r.gross !== null);
-  if (!filled.length) errors.push('Табличная часть пуста');
+  if (!rows.length) errors.push('Табличная часть пуста');
   if (!doc.docNum.trim()) errors.push('Не указан номер документа');
 
-  // дубли номеров тар — группировка по материалу, как в приёмке
-  const byMaterial = new Map<number, number[]>();
-  for (const r of filled) {
-    if (r.tare === null || r.material === null) continue;
-    const list = byMaterial.get(r.material) ?? [];
-    list.push(r.tare);
-    byMaterial.set(r.material, list);
-  }
-  for (const [material, nums] of byMaterial) {
-    if (new Set(nums).size !== nums.length) {
-      errors.push(`Материал ${nameOf('materials', material)}: номера тар повторяются`);
-    }
-  }
+  const positions = new Set<string>();
 
-  for (const r of filled) {
-    if (r.material === null) errors.push(`Строка ${r.id}: не указан материал`);
-    if (r.tare === null) errors.push(`Строка ${r.id}: не указан номер тары`);
-    if (r.net === null) errors.push(`Строка ${r.id}: не указан вес нетто`);
+  for (const row of rows) {
+    if (row.material === null) {
+      errors.push(`Строка ${row.id}: не указан материал`);
+    }
+    if (row.tare === null) {
+      errors.push(`Строка ${row.id}: не указан номер тары`);
+    }
+    if (row.net === null || row.net <= 0) {
+      errors.push(`Строка ${row.id}: вес нетто должен быть больше нуля`);
+    }
+
+    if (row.material !== null && row.tare !== null) {
+      const key = `${row.material}_${row.tare}`;
+      if (positions.has(key)) {
+        errors.push(
+          `Материал ${row.materialName || nameOf('materials', row.material)}, ` +
+          `тара ${row.tare}: позиция повторяется`,
+        );
+      }
+      positions.add(key);
+    }
 
     if (isShipment) {
-      if (r.gross === null) errors.push(`Строка ${r.id}: не указан вес брутто`);
-      if (r.net !== null && r.gross !== null && r.net > r.gross) {
-        errors.push(`Строка ${r.id}: вес нетто больше веса брутто`);
+      if (row.gross === null || row.gross <= 0) {
+        errors.push(`Строка ${row.id}: не указан вес брутто`);
       }
-    } else {
-      if (r.qty === null || r.qty < 1) errors.push(`Строка ${r.id}: количество должно быть не меньше 1`);
+      if (
+        row.net !== null &&
+        row.gross !== null &&
+        row.net > row.gross
+      ) {
+        errors.push(`Строка ${row.id}: вес нетто больше веса брутто`);
+      }
+    } else if (row.qty !== null && row.qty !== 1) {
+      errors.push(
+        `Строка ${row.id}: количество может быть 1 или пусто ` +
+        `для частичного списания`,
+      );
     }
   }
 
@@ -228,8 +263,8 @@ export function validateDoc(doc: IssueDocData, rows: IssueRow[]): string[] {
   if (isShipment) {
     if (!doc.customerId) errors.push('Не указан покупатель');
     if (!doc.stockToId) errors.push('Не указан склад-получатель');
-  } else {
-    if (!doc.operationId) errors.push('Не указана операция');
+  } else if (!doc.operationId) {
+    errors.push('Не указана операция');
   }
 
   return errors;

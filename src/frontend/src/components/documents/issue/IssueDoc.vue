@@ -3,16 +3,19 @@
   <div class="issue-doc">
     <el-splitter class="doc-split">
       <el-splitter-panel class="left-panel" min-size="30">
-        <DocTableToolbar
-          :selected-count="gridRef?.selectedCount ?? 0"
-          @add-row="addRowAndFocus"
-          @add-rows="addRowsAndFocus"
-          @remove-selected="removeSelected"
-          @fill-down="fillDown" />
+        <div class="rows-toolbar">
+          <el-button
+            type="danger"
+            plain
+            :disabled="!gridRef?.selectedCount"
+            @click="removeSelected"
+          >
+            Удалить выбранные
+          </el-button>
+        </div>
 
         <DocGrid ref="gridRef" v-model:rows="rows" :columns="cols"
                  :totals-row="totalsRow" :create-row="emptyRow"
-                 :on-create-option="createOption"
                  @cell-changed="onCellChanged" />
       </el-splitter-panel>
 
@@ -55,7 +58,6 @@
       </el-table>
     </el-dialog>
 
-    <!-- создание материала из редактора ячейки -->
     <el-dialog :model-value="createDialogOpen" :title="createKinds[createKind].title" width="420px"
               @update:model-value="(v: boolean) => { if (!v) finishCreate(null); }">
       <el-input v-model="createName" placeholder="Наименование" @keyup.enter="onConfirmCreate" />
@@ -80,7 +82,7 @@ import {
   type IssueRow, type IssueDocData, type IssueDocType,
 } from './issue.config';
 import { docToState, stateToPayload } from './issue.mapping';
-import type { DocGridApi, CreateOptionContext, CreateOptionFn } from '@/components/doc-grid/types';
+import type { DocGridApi } from '@/components/doc-grid/types';
 import { provide } from 'vue';
 import { DOC_OPTIONS } from '@/components/doc/options';
 import { useIssueMetaStore, type IssueMetaKey } from '@/storeIssueMeta.js';
@@ -115,9 +117,10 @@ const doc = ref<IssueDocData>({
 
 const fields = computed(() => headerFields(doc.value, {
   lockOperation: props.presetOperationId != null,
-  lockStock: props.presetWarehouseId != null,
+  lockStock: props.presetWarehouseId != null || rows.value.length > 0,
   onCreateOperation: (name) => runCreate('operation', name, () => {}),
 }));
+
 const cols = computed(() => columns(doc.value.docType));
 
 provide(DOC_OPTIONS, (key) => meta.options(key as IssueMetaKey));
@@ -126,27 +129,46 @@ provide(DOC_OPTIONS, (key) => meta.options(key as IssueMetaKey));
 const rows = ref<IssueRow[]>([]);
 const gridRef = ref<DocGridApi<IssueRow> | null>(null);
 
-// ---------- итоги: предметная часть, DocGrid только рисует ----------
-const totalsRow = ref({ materialKind: 'Количество: 0', gross: 0, net: 0 });
-
 const onCellChanged = (info: CellValueChangedEvent): void => {
+  if (info.node.rowPinned) return;
+
   const field = info.colDef.field ?? info.colDef.colId;
-  if (field === 'material') {
-    const r = info.data as IssueRow;
-    r.materialName = r.material != null ? nameOf('materials', r.material) : null;
+  const row = info.data as IssueRow;
+
+  if (
+    docType === DOC_TYPE_ISSUE_PRODUCTION &&
+    field === 'net'
+  ) {
+    // Ручной ввод нетто означает частичное списание позиции.
+    row.qty = null;
   }
+
   recomputeTotals();
 };
 
+const totalsRow = ref({
+  materialKind: 'Количество: 0',
+  qty: 0,
+  gross: 0,
+  net: 0,
+});
+
 const recomputeTotals = (): void => {
-  let gross = 0, net = 0;
-  for (const r of rows.value) {
-    gross += r.gross ?? 0;
-    net += r.net ?? 0;
+  let qty = 0;
+  let gross = 0;
+  let net = 0;
+
+  for (const row of rows.value) {
+    qty += row.qty === 1 ? 1 : 0;
+    gross += row.gross ?? 0;
+    net += row.net ?? 0;
   }
+
   totalsRow.value = {
     materialKind: `Количество: ${rows.value.length}`,
-    gross, net,
+    qty,
+    gross,
+    net,
   };
 };
 
@@ -155,7 +177,7 @@ watch(rows, recomputeTotals);   // структурные изменения (up
 
 // --- создание материала из редактора ячейки: перенос из приёмки ---
 
-type CreateKind = 'material' | 'operation';
+type CreateKind = 'operation';
 
 const createKinds: Record<CreateKind, {
   title: string;
@@ -163,12 +185,6 @@ const createKinds: Record<CreateKind, {
   add: (id: number, name: string) => void;
   create: (name: string) => Promise<number>;
 }> = {
-  material: {
-    title: 'Новый материал',
-    options: () => meta.options('materials'),
-    add: (id, name) => meta.addMaterial({ id, name }),
-    create: (name) => api.createMaterial({ name }),
-  },
   operation: {
     title: 'Новая операция',
     options: () => meta.options('operations'),
@@ -179,7 +195,7 @@ const createKinds: Record<CreateKind, {
 
 const createDialogOpen = ref(false);
 const creating = ref(false);
-const createKind = ref<CreateKind>('material');
+const createKind = ref<CreateKind>('operation');
 const createName = ref('');
 let createApply: ((id: number) => void) | null = null;
 let createResolve: ((id: number | null) => void) | null = null;
@@ -247,30 +263,6 @@ function finishCreate(id: number | null): void {
   resolve?.(id);
 }
 
-const createOption: CreateOptionFn = (name, ctx: CreateOptionContext) => {
-  void runCreate('material', name, (id) => {
-    const node = gridRef.value?.getApi()?.getRowNode(ctx.rowId);
-    if (node) gridRef.value?.setCellValue(ctx.rowId, ctx.colId, id);
-  });
-};
-
-const addRowAndFocus = (): void => {
-  gridRef.value?.appendRows([emptyRow()]);
-  void nextTick(() => gridRef.value?.focusCell(rows.value.length - 1, 'net', true));
-};
-
-const addRowsAndFocus = (count = 1): void => {
-  gridRef.value?.appendRows(Array.from({ length: count }, () => emptyRow()));
-  if (count === 1) {
-    void nextTick(() => gridRef.value?.focusCell(rows.value.length - 1, 'net', true));
-  }
-};
-
-const fillDown = (): void => {
-  if (!gridRef.value?.fillDown()) {
-    ElMessage.info('Сначала отредактируйте ячейку — она станет источником');
-  }
-};
 
 const removeSelected = (): void => {
   gridRef.value?.removeSelectedRows();
