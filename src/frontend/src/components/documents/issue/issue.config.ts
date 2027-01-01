@@ -33,18 +33,15 @@ export type IssueRow = {
   materialName: string | null;
   tare: number | null;
 
-  qty: number | null;          // 1 — целиком; null — частичное списание
+  qty: number | null;          // 1 — полное; null — частичное
   net: number | null;          // нетто списания
   gross: number | null;        // только shipment
 
-  grossRemain: number | null;  // фактический брутто-остаток после операции
+  grossBefore: number | null;  // брутто непосредственно перед операцией
+  grossRemain: number | null;  // фактический остаток после операции
   tareWeight: number | null;
 
-  /**
-   * Только UI:
-   * true — новая строка, обе цифры можно вводить;
-   * false — legacy-строка с неизвестным grossRemain либо полное списание.
-   */
+  // false — legacy-строка либо полное списание
   grossRemainEditable: boolean;
 
   tareMark: string | null;
@@ -86,6 +83,7 @@ export const emptyRow = (): IssueRow => ({
   qty: null,
   gross: null,
   net: null,
+  grossBefore: null,
   grossRemain: null,
   tareWeight: null,
   grossRemainEditable: true,
@@ -194,8 +192,20 @@ const tareKindNameColumn: DocColDef<IssueRow> = {
 };
 
 const qtyColumn: DocColDef<IssueRow> = {
-  field: 'qty', headerName: 'Кол-во', type: 'rightAligned', maxWidth: 110,
-  ...readOnly,
+  field: 'qty',
+  headerName: 'Кол-во',
+  headerTooltip: '1 — списать позицию целиком; пусто — частичное списание',
+  type: 'rightAligned',
+  maxWidth: 110,
+
+  editable: (params) => !params.node.rowPinned,
+  cellEditor: 'agNumberCellEditor',
+  cellEditorParams: {
+    precision: 0,
+    min: 0,
+    max: 1,
+  },
+
   valueFormatter: (p) => {
     if (p.node?.rowPinned) return String(p.value ?? 0);
     return p.value === 1 ? '1' : '';
@@ -211,26 +221,15 @@ const grossColumn: DocColDef<IssueRow> = {
 };
 
 const grossBeforeColumn: DocColDef<IssueRow> = {
-  field: 'grossBefore',
   colId: 'grossBefore',
-  headerName: 'Брутто до',
-  headerTooltip: 'Нетто списания + брутто-остаток после операции',
+  headerName: 'Было брутто',
+  headerTooltip: 'Брутто непосредственно перед этой операцией',
   type: 'rightAligned',
   ...readOnly,
 
   valueGetter: (p) => {
-    const row = p.data as IssueRow | undefined;
-    if (!row || p.node?.rowPinned) return null;
-
-    if (row.qty === 1) {
-      return row.net !== null && row.tareWeight !== null
-        ? row.net + row.tareWeight
-        : null;
-    }
-
-    return row.net !== null && row.grossRemain !== null
-      ? row.net + row.grossRemain
-      : null;
+    if (p.node?.rowPinned) return null;
+    return (p.data as IssueRow | undefined)?.grossBefore ?? null;
   },
 
   valueFormatter: (p) =>
@@ -242,7 +241,7 @@ const grossBeforeColumn: DocColDef<IssueRow> = {
 const grossRemainColumn: DocColDef<IssueRow> = {
   field: 'grossRemain',
   headerName: 'Остаток брутто',
-  headerTooltip: 'Фактический вес позиции сразу после этой операции',
+  headerTooltip: 'Фактический вес брутто сразу после этого списания',
   type: 'rightAligned',
 
   editable: (params) => {
@@ -260,9 +259,6 @@ const grossRemainColumn: DocColDef<IssueRow> = {
     if (p.node?.rowPinned) return '';
 
     const row = p.data as IssueRow | undefined;
-
-    // Для полного списания в БД пишется служебный 0,
-    // но пользователю показываем пустую ячейку.
     if (row?.qty === 1) return '';
 
     return formatTwoDecimal(p.value as number | null);
@@ -309,8 +305,8 @@ export function columns(docType: IssueDocType): DocColDef<IssueRow>[] {
     materialMarkGroupColumn,
     tareKindNameColumn,
     tareColumn,
-    qtyColumn,
     grossBeforeColumn,
+    qtyColumn,
     createNetColumn(true),
     grossRemainColumn,
   ];
@@ -371,17 +367,26 @@ export function validateDoc(doc: IssueDocData, rows: IssueRow[]): string[] {
       continue;
     }
 
-    // Полное списание: физического остатка позиции нет.
     if (row.qty === 1) continue;
 
-    // Старая строка: grossRemain неизвестен и редактирование заблокировано.
-    // Разрешаем сохранять её с NULL, меняя только нетто.
+    // Старая частичная строка: известно только нетто.
     if (!row.grossRemainEditable) continue;
 
-    // Новая частичная строка: производство должно передать обе цифры.
     if (row.grossRemain === null || row.grossRemain <= 0) {
       errors.push(`Строка ${row.id}: укажите остаток брутто после списания`);
       continue;
+    }
+
+    if (row.grossBefore === null || row.grossBefore <= 0) {
+      errors.push(`Строка ${row.id}: не удалось определить брутто до списания`);
+      continue;
+    }
+
+    if (row.grossRemain >= row.grossBefore) {
+      errors.push(
+        `Строка ${row.id}: остаток брутто должен быть меньше ` +
+        `брутто до списания`,
+      );
     }
 
     if (

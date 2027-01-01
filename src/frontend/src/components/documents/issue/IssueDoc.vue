@@ -143,6 +143,9 @@ provide(DOC_OPTIONS, (key) => meta.options(key as IssueMetaKey));
 const rows = ref<IssueRow[]>([]);
 const gridRef = ref<DocGridApi<IssueRow> | null>(null);
 
+const roundWeight = (value: number): number =>
+  Number(value.toFixed(2));
+
 const onCellChanged = (info: CellValueChangedEvent): void => {
   if (info.node.rowPinned) return;
 
@@ -150,27 +153,143 @@ const onCellChanged = (info: CellValueChangedEvent): void => {
   const row = info.data as IssueRow;
 
   if (docType === DOC_TYPE_ISSUE_PRODUCTION) {
+    // ---------- изменили нетто ----------
     if (field === 'net') {
       const wasFull = row.qty === 1;
 
-      // Любое изменение нетто переводит позицию
-      // из полного списания в частичное.
+      if (wasFull) {
+        /*
+         * Сохраняем исходное брутто полной позиции до того,
+         * как изменим остальные поля.
+         */
+        const grossBefore = row.grossBefore ??
+          (
+            info.oldValue != null && row.tareWeight !== null
+              ? Number(info.oldValue) + row.tareWeight
+              : null
+          );
+
+        row.qty = null;
+        row.grossBefore = grossBefore;
+        row.grossRemainEditable = grossBefore !== null;
+
+        // Полное → частичное: нетто задаёт пользователь,
+        // остаток рассчитываем от исходного брутто.
+        row.grossRemain =
+          grossBefore !== null && row.net !== null
+            ? roundWeight(grossBefore - row.net)
+            : null;
+      } else if (row.grossRemainEditable) {
+        if (row.net === null) {
+          // Пока нетто не введено, исходное брутто не определено.
+          if (row.grossRemain === null) row.grossBefore = null;
+        } else if (row.grossRemain !== null) {
+          /*
+           * Корректировка частичного списания:
+           * остаток — неизменяемый факт,
+           * уточняем брутто перед операцией.
+           */
+          row.grossBefore = roundWeight(
+            row.net + row.grossRemain,
+          );
+        } else if (row.grossBefore !== null) {
+          // Остаток ещё не введён — рассчитываем его.
+          row.grossRemain = roundWeight(
+            row.grossBefore - row.net,
+          );
+        }
+      }
+
+      // У legacy-строки с grossRemain = NULL ничего не пересчитываем.
+    }
+
+    // ---------- изменили остаток брутто ----------
+    if (field === 'grossRemain') {
       row.qty = null;
 
-      if (wasFull) {
-        // Служебный 0 полного списания больше не нужен.
-        // Для новой частичной строки пользователь введёт фактический остаток.
-        row.grossRemain = null;
-        row.grossRemainEditable = true;
+      if (
+        row.grossRemainEditable &&
+        row.grossBefore !== null &&
+        row.grossRemain !== null
+      ) {
+        // Остаток ввели первым: исходное брутто неизменно,
+        // рассчитываем нетто списания.
+        row.net = roundWeight(
+          row.grossBefore - row.grossRemain,
+        );
+      } else if (
+        row.grossRemainEditable &&
+        row.grossBefore === null &&
+        row.net !== null &&
+        row.grossRemain !== null
+      ) {
+        // Поддержка прямого ввода двух независимых фактов.
+        row.grossBefore = roundWeight(
+          row.net + row.grossRemain,
+        );
       }
     }
 
-    if (field === 'grossRemain') {
-      row.qty = null;
+    // ---------- изменили количество ----------
+    if (field === 'qty') {
+      const rawValue = info.newValue;
+      const requestedQty =
+        rawValue === null ||
+        rawValue === '' ||
+        Number(rawValue) === 0
+          ? null
+          : Number(rawValue);
+
+      if (requestedQty !== null && requestedQty !== 1) {
+        row.qty = info.oldValue === 1 ? 1 : null;
+        ElMessage.warning('Количество может быть 1 или пусто');
+      } else if (requestedQty === 1) {
+        const grossBefore = row.grossBefore ??
+          (
+            row.net !== null && row.grossRemain !== null
+              ? row.net + row.grossRemain
+              : null
+          );
+
+        if (grossBefore === null || row.tareWeight === null) {
+          row.qty = null;
+          ElMessage.warning(
+            'Нельзя рассчитать полное списание: неизвестны ' +
+            'брутто до операции или вес тары',
+          );
+        } else {
+          const fullNet = roundWeight(
+            grossBefore - row.tareWeight,
+          );
+
+          if (fullNet <= 0) {
+            row.qty = null;
+            ElMessage.warning(
+              'Полное нетто должно быть больше нуля. Проверьте вес тары',
+            );
+          } else {
+            row.qty = 1;
+            row.grossBefore = grossBefore;
+            row.net = fullNet;
+            row.grossRemain = 0;
+            row.grossRemainEditable = false;
+          }
+        }
+      } else {
+        /*
+         * Убрали 1: полная строка становится частичной.
+         * Нетто пока не меняем — получается списание всего материала
+         * с оставшейся на остатках тарой.
+         */
+        row.qty = null;
+        row.grossRemainEditable = row.grossBefore !== null;
+        row.grossRemain =
+          row.grossBefore !== null && row.net !== null
+            ? roundWeight(row.grossBefore - row.net)
+            : null;
+      }
     }
 
-    // grossBefore вычисляется через valueGetter.
-    // Обновляем отображение после прямых изменений объекта строки.
     info.api.refreshCells({
       rowNodes: [info.node],
       columns: ['qty', 'grossBefore', 'net', 'grossRemain'],

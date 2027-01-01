@@ -5,6 +5,10 @@ import {
   type IssueDocData, type IssueRow,
 } from './issue.config';
 
+const roundMappingWeight = (value: number): number =>
+  Number(value.toFixed(2));
+
+
 export function docToState(doc: frontend.IIssueDoc): {
   header: IssueDocData;
   rows: IssueRow[];
@@ -63,24 +67,28 @@ export function docToState(doc: frontend.IIssueDoc): {
         ? Number(item.gross_remain)
         : null;
 
-    /*
-    * Частичная строка с сохранённым остатком — новый формат,
-    * оба факта доступны для редактирования.
-    *
-    * Частичная строка с NULL — старый формат:
-    * остаток заблокирован, меняется только нетто.
-    *
-    * Полная строка: остаток не редактируется, пока пользователь
-    * не изменит нетто и не переведёт её в частичное списание.
-    */
     row.grossRemainEditable =
       docType === DOC_TYPE_ISSUE_PRODUCTION &&
       row.qty === null &&
       row.grossRemain !== null;
 
+    if (docType === DOC_TYPE_ISSUE_PRODUCTION) {
+      if (row.qty === 1) {
+        // Для полного списания исходное брутто = нетто + тара.
+        row.grossBefore =
+          row.net !== null && row.tareWeight !== null
+            ? roundMappingWeight(row.net + row.tareWeight)
+            : null;
+      } else {
+        // Для частичного списания — нетто + фактический остаток.
+        row.grossBefore =
+          row.net !== null && row.grossRemain !== null
+            ? roundMappingWeight(row.net + row.grossRemain)
+            : null;
+      }
+    }
 
     return row;
-
 
   });
 
@@ -110,12 +118,15 @@ export function stateToPayload(
     qty: row.qty === 1 ? 1 : 0,
     gross_weight: row.gross ?? 0,
     net_weight: row.net ?? 0,
-
-    gross_remain: !isProduction
-      ? null
-      : row.qty === 1
-        ? 0                    // новый формат полного списания
-        : row.grossRemain,     // число либо NULL у legacy-строки
+    /*
+    * NULL — legacy-строка, сохраняем как есть.
+    * 0    — новое полное списание.
+    * > 0  — частичное списание с известным физическим остатком.
+    */
+    gross_remain:
+      header.docType === DOC_TYPE_ISSUE_PRODUCTION
+        ? row.grossRemain
+        : null,
   }));
 
   return {
