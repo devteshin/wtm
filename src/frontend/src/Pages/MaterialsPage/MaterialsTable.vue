@@ -1,3 +1,4 @@
+//src/Pages/MaterialsPage/MaterialsTable
 <template>
   <div class="materials-table">
       <div class="table-wrapper">
