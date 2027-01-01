@@ -90,7 +90,6 @@ import { ElMessage, ElMessageBox } from 'element-plus';
 import type { CellValueChangedEvent } from 'ag-grid-community';
 import DocGrid from '@/components/doc-grid/DocGrid.vue';
 import DocHeaderForm from '@/components/doc/DocHeaderForm.vue';
-import DocTableToolbar from '@/components/doc-grid/DocTableToolbar.vue';
 import {
   columns, headerFields, emptyRow, createDoc, validateDoc, nameOf,
   kindToType, kindOfType, DOC_TYPE_ISSUE_PRODUCTION,

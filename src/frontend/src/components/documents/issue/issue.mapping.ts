@@ -2,7 +2,7 @@
 import {
   DOC_TYPE_ISSUE_PRODUCTION, DOC_TYPE_ISSUE_SHIPMENT,
   emptyRow,
-  type IssueDocData, type IssueDocType, type IssueRow,
+  type IssueDocData, type IssueRow,
 } from './issue.config';
 
 export function docToState(doc: frontend.IIssueDoc): {
